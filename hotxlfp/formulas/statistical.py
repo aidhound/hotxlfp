@@ -16,8 +16,18 @@ from ..helper.number import to_number
 
 @dispatcher.register_for('AVERAGE')
 def AVERAGE(*args):
+    # Range Booleans are ignored; direct Boolean arguments count as 1/0.
+    values = (
+        value
+        for arg in args
+        for value in utils.inumbers(
+            arg,
+            try_parse=True,
+            ignore_booleans=isinstance(arg, (list, tuple)),
+        )
+    )
     try:
-        return statistics.mean(utils.inumbers(args, try_parse=True))
+        return statistics.mean(values)
     except statistics.StatisticsError:
         return error.DIV_ZERO
 

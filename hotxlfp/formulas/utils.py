@@ -159,14 +159,18 @@ def map_arrays(function, left, right):
     return type(left)(result)
 
 
-def inumbers(l, try_parse=False, text_is_zero=False):
+def inumbers(l, try_parse=False, text_is_zero=False, ignore_booleans=False):
     """Yield numeric values, raising XLError to abort on an Excel error.
 
     Raising prevents consumers such as sum from accepting a partial result.
     Parser.call_function catches this internal abort and returns the error as
     a value for enclosing formula functions to handle.
+
+    With ignore_booleans=True, skip actual Booleans before numeric conversion.
     """
     for el in iflatten(l):
+        if ignore_booleans and isinstance(el, bool):
+            continue
         if try_parse or isinstance(el, number_types):
             el = to_number(el)
         if isinstance(el, error.XLError):

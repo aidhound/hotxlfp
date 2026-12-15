@@ -42,6 +42,78 @@ class TestStatistical(unittest.TestCase):
                 self.assertEqual(p.parse('AVERAGE(DATA())'),
                                  {'result': expected, 'error': None})
 
+    def test_average_ignores_range_booleans_without_mutating_inputs(self):
+        p = Parser()
+        for values, expected in (
+            ([2, True, 4], 3), ([2, False, 4], 3),
+            ([[2], [True], [4]], 3), ((('2', True), ('4', False)), 3),
+            ([None, '', 0, False, 6, 'text'], 3),
+        ):
+            original = copy.deepcopy(values)
+            p.set_function('DATA', lambda: values)
+            with self.subTest(values=values):
+                self.assertEqual(p.parse('AVERAGE(DATA())'),
+                                 {'result': expected, 'error': None})
+                self.assertEqual(values, original)
+
+        for values in ([True, False], ((True,), (False,)), []):
+            p.set_function('DATA', lambda: values)
+            for expression, expected in (
+                ('AVERAGE(DATA())', {'result': None, 'error': '#DIV/0!'}),
+                ('IFERROR(AVERAGE(DATA()),99)', {'result': 99, 'error': None}),
+                ('IFNA(AVERAGE(DATA()),99)', {'result': None, 'error': '#DIV/0!'}),
+            ):
+                with self.subTest(values=values, expression=expression):
+                    self.assertEqual(p.parse(expression), expected)
+
+    def test_average_preserves_scalar_booleans_and_averagea(self):
+        p = Parser().set_function('BOOL', lambda: True)
+        for expression, expected in (
+            ('AVERAGE(TRUE(),3)', 2), ('AVERAGE(FALSE(),3)', 1.5),
+            ('AVERAGE(BOOL(),3)', 2),
+            ('AVERAGE(TRUE(),{2,FALSE(),4})', 7 / 3),
+            ('AVERAGE({2,FALSE(),4},TRUE())', 7 / 3),
+            ('AVERAGEA({2,TRUE(),4})', 7 / 3),
+            ('AVERAGEA({TRUE(),FALSE()})', 0.5),
+            ('AVEDEV({TRUE(),FALSE()})', 0.5),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
+    def test_average_range_booleans_do_not_hide_errors(self):
+        p = Parser()
+        for source_error in (error.DIV_ZERO, error.NOT_AVAILABLE):
+            p.set_function('DATA', lambda: (True, (False, source_error)))
+            for expression, result, code in (
+                ('AVERAGE(DATA())', None, str(source_error)),
+                ('IFERROR(AVERAGE(DATA()),99)', 99, None),
+                ('IFNA(AVERAGE(DATA()),99)',
+                 99 if source_error is error.NOT_AVAILABLE else None,
+                 None if source_error is error.NOT_AVAILABLE else str(source_error)),
+            ):
+                with self.subTest(expression=expression, error=source_error):
+                    self.assertEqual(p.parse(expression), {'result': result, 'error': code})
+
+    def test_conditional_averages_ignore_selected_booleans(self):
+        p = Parser()
+        for name in ('AVERAGEIF', 'AVERAGEIFS'):
+            for values, criterion, result, code in (
+                ([2, True, '4'], '>0', 3, None),
+                ([True, False, None], '>0', None, '#DIV/0!'),
+                ([0, False, 6], '>0', 3, None),
+                ([2, error.NOT_AVAILABLE, True], '<>2', 2, None),
+                ([2, error.NOT_AVAILABLE, True], '>0', None, '#N/A'),
+            ):
+                p.set_function('DATA', lambda: values)
+                if name == 'AVERAGEIF':
+                    expression = 'AVERAGEIF({1;2;3},"' + criterion + '",DATA())'
+                else:
+                    expression = 'AVERAGEIFS(DATA(),{1;2;3},"' + criterion + '")'
+                with self.subTest(expression=expression, values=values):
+                    self.assertEqual(p.parse(expression), {'result': result, 'error': code})
+                    self.assertEqual(p.parse('IFERROR(' + expression + ',99)'),
+                                     {'result': 99 if code else result, 'error': None})
+
     def test_avedev_preserves_errors_and_handles_empty_inputs(self):
         p = Parser()
         for values in ([], [None], [None, ''], ['text'], [5, error.NOT_AVAILABLE]):
