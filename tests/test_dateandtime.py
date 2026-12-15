@@ -454,6 +454,41 @@ class TestDateAndTime(unittest.TestCase):
         self.assertEqual(ret['error'], None)
 
 
+    def test_datedif_rejects_invalid_units_even_for_equal_dates(self):
+        p = Parser()
+        for end_day in (1, 2):
+            for unit in ('"BAD"', '""', '" D "', '1', 'TRUE()', 'FALSE()', 'NULL'):
+                expression = 'DATEDIF(DATE(2020,1,1),DATE(2020,1,%d),%s)' % (
+                    end_day, unit)
+                for wrapped, result, code in (
+                    (expression, None, '#NUM!'),
+                    ('IFERROR(' + expression + ',99)', 99, None),
+                    ('IFNA(' + expression + ',99)', None, '#NUM!'),
+                ):
+                    with self.subTest(expression=wrapped):
+                        self.assertEqual(p.parse(wrapped), {'result': result, 'error': code})
+
+    def test_datedif_valid_units_return_zero_for_equal_dates(self):
+        p = Parser()
+        for unit in ('Y', 'M', 'D', 'MD', 'YM', 'YD', 'y', 'm', 'd', 'mD', 'yM', 'yd'):
+            expression = 'DATEDIF(DATE(2020,1,1),DATE(2020,1,1),"' + unit + '")'
+            with self.subTest(unit=unit):
+                self.assertEqual(p.parse(expression), {'result': 0, 'error': None})
+
+    def test_datedif_unit_validation_preserves_input_errors(self):
+        p = Parser()
+        for expression, code in (
+            ('DATEDIF(#N/A,#DIV/0!,"BAD")', '#N/A'),
+            ('DATEDIF(DATE(2020,1,1),#DIV/0!,TRUE())', '#DIV/0!'),
+            ('DATEDIF(DATE(2020,1,1),DATE(2020,1,1),#N/A)', '#N/A'),
+            ('DATEDIF("bad",DATE(2020,1,1),"BAD")', '#VALUE!'),
+            ('DATEDIF(DATE(2020,1,1),"bad","BAD")', '#VALUE!'),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': None, 'error': code})
+                self.assertEqual(p.parse('IFERROR(' + expression + ',99)'),
+                                 {'result': 99, 'error': None})
+
     def test_datedif_yd_leap_day_boundaries(self):
         # Native Excel 16.0 build 20625, using the 1900 date system.
         p = Parser()

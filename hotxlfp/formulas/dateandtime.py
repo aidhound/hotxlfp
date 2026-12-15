@@ -138,8 +138,10 @@ def DATEDIF(start_date, end_date, unit):
     if isinstance(end_date, error.XLError):
         return end_date
     if type(unit) != str:
-        return error.NAME
+        return error.NUM
     unit = unit.lower()
+    if unit not in ('y', 'm', 'd', 'md', 'ym', 'yd'):
+        return error.NUM
     if start_date == end_date:
         return 0
     if start_date < end_date:
