@@ -1,5 +1,10 @@
 # hotxlfp changelog
 
+## 1.1.1
+
+* Make `AVERAGE`, `AVERAGEIF` and `AVERAGEIFS` ignore Boolean values inside ranges, while preserving direct `AVERAGE` Boolean arguments, numeric-string conversion and typed errors. `AVERAGEA` remains unchanged.
+* Correct `DATEDIF` leap-day handling for `YD`, discard each operand's time before comparison/calculation, and return catchable `#NUM!` errors for invalid units even when dates are equal.
+
 ## 1.1.0
 
 **Compatibility:** array literals now return lists of rows. For example, `{1,2}`
