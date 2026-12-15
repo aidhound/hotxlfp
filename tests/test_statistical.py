@@ -1421,6 +1421,39 @@ class TestStatistical(unittest.TestCase):
                 self.assertEqual(p.parse('SLOPE(YS(),XS())'),
                                  {'result': expected, 'error': None})
 
+    def test_small_ranks_numeric_values(self):
+        p = Parser()
+        p.on('callRangeValue', lambda start, end, set_value: set_value(
+            ((10, None), (False, '5'), ('text', 0))))
+        for expression, expected in (
+            ('SMALL({30,10,20},1.5)', 10),
+            ('SMALL({30,10,20},"2.9")', 20),
+            ('SMALL({3,-2;0,3},4)', 3),
+            ('SMALL({3,-2;0,3},2)', 0),
+            ('SMALL({3,-2;0,3},3)', 3),
+            ('SMALL({10,TRUE(),20},TRUE())', 10),
+            ('SMALL(A1:B3,2)', 5),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
+    def test_small_preserves_errors_and_checks_rank_bounds(self):
+        p = Parser().set_function('EMPTY', lambda: [])
+        for expression, code in (
+            ('SMALL({30,10,20},0.5)', '#NUM!'),
+            ('SMALL({30,10,20},3.1)', '#NUM!'),
+            ('SMALL({10,FALSE(),20},3)', '#NUM!'),
+            ('SMALL({10,20},NULL)', '#NUM!'),
+            ('SMALL(EMPTY(),1)', '#NUM!'),
+            ('SMALL({10,20},"bad")', '#VALUE!'),
+            ('SMALL({10,#N/A,20},0)', '#N/A'),
+            ('SMALL({10,#N/A,20},#DIV/0!)', '#DIV/0!'),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': None, 'error': code})
+                self.assertEqual(p.parse('IFERROR(' + expression + ',99)'),
+                                 {'result': 99, 'error': None})
+
     def test_large_accepts_flat_row_column_and_matrix_arrays(self):
         p = Parser()
         for values in ([29, 14, 33, 19], [[29, 14, 33, 19]],

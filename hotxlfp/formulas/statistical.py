@@ -358,3 +358,21 @@ def LARGE(arr, n):
     if n > len(values):
         return error.NUM
     return sorted(values)[-math.ceil(n)]
+
+
+@dispatcher.register_for('SMALL')
+def SMALL(arr, n):
+    """Return the nth smallest number in an array."""
+    n = utils.parse_number(0 if n is None else n)
+    if isinstance(n, error.XLError):
+        return n
+    if isinstance(n, complex):
+        return error.VALUE
+
+    values = list(utils.inumbers(arr, try_parse=True, ignore_booleans=True))
+    # Excel checks the original bounds, then truncates a fractional rank.
+    if not 1 <= n <= len(values):
+        return error.NUM
+    if any(isinstance(value, complex) for value in values):
+        return error.VALUE
+    return sorted(values)[int(n) - 1]

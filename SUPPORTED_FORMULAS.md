@@ -1,4 +1,4 @@
-# Supported Formulas - 160
+# Supported Formulas - 161
 
 * ABS
 * ACOS
@@ -126,6 +126,7 @@
 * SIN
 * SINH
 * SLOPE
+* SMALL
 * SQRT
 * STDEV
 * STDEV.P
@@ -162,7 +163,7 @@
 * YEAR
 
 
-# Not Yet Supported Formulas - 330
+# Not Yet Supported Formulas - 329
 
 * ACCRINT
 * ACCRINTM
@@ -441,7 +442,6 @@
 * SKEW
 * SKEW.P
 * SLN
-* SMALL
 * SORT
 * SORTBY
 * SQRTPI
