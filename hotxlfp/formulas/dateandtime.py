@@ -167,10 +167,16 @@ def DATEDIF(start_date, end_date, unit):
                 month_diff -= 1
             return int(month_diff % 12)
         if unit == 'yd':
-            start_date_end_year = datetime.datetime(end_date.year, start_date.month, start_date.day)
-            if start_date_end_year > end_date:
-                start_date_end_year = datetime.datetime(end_date.year - 1, start_date.month, start_date.day)
-            return int(utils.serialize_date(end_date) - utils.serialize_date(start_date_end_year))
+            if (end_date.month, end_date.day) < (start_date.month, start_date.day):
+                year = end_date.year - 1
+                # Excel clamps a prior-year Feb 29 anniversary to Feb 28.
+                day = min(start_date.day, calendar.monthrange(year, start_date.month)[1])
+                anniversary = datetime.datetime(year, start_date.month, day)
+            else:
+                # In the end year, Feb 29 instead rolls forward to March 1.
+                anniversary = datetime.datetime(end_date.year, start_date.month, 1)
+                anniversary += datetime.timedelta(days=start_date.day - 1)
+            return int(utils.serialize_date(end_date) - utils.serialize_date(anniversary))
     return error.NUM
 
 

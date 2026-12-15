@@ -454,6 +454,42 @@ class TestDateAndTime(unittest.TestCase):
         self.assertEqual(ret['error'], None)
 
 
+    def test_datedif_yd_leap_day_boundaries(self):
+        # Native Excel 16.0 build 20625, using the 1900 date system.
+        p = Parser()
+        for start_year in (2016, 2020):
+            for end, expected in (
+                ((2021, 2, 27), 364), ((2021, 2, 28), 365),
+                ((2021, 3, 1), 0), ((2021, 3, 2), 1),
+                ((2022, 2, 28), 365), ((2022, 3, 1), 0),
+                ((2024, 2, 28), 365), ((2024, 2, 29), 0),
+                ((2024, 3, 1), 1), ((2025, 2, 28), 365),
+            ):
+                expression = 'DATEDIF(DATE(%d,2,29),DATE(%d,%d,%d),"YD")' % (
+                    start_year, *end)
+                for wrapped in (expression, 'IFERROR(' + expression + ',99)'):
+                    with self.subTest(expression=wrapped):
+                        self.assertEqual(p.parse(wrapped),
+                                         {'result': expected, 'error': None})
+        self.assertEqual(p.parse('DATEDIF("2020-02-29","2021-03-01","YD")'),
+                         {'result': 0, 'error': None})
+
+    def test_datedif_yd_preserves_other_anniversaries(self):
+        p = Parser()
+        for start_year, month, day, expected_values in (
+            (2020, 3, 1, (364, 0, 364, 365, 0, 364)),
+            (2019, 3, 1, (364, 0, 364, 365, 0, 364)),
+            (2019, 2, 28, (0, 1, 0, 1, 2, 0)),
+        ):
+            ends = ((2021, 2, 28), (2021, 3, 1), (2024, 2, 28),
+                    (2024, 2, 29), (2024, 3, 1), (2025, 2, 28))
+            for end, expected in zip(ends, expected_values):
+                expression = 'DATEDIF(DATE(%d,%d,%d),DATE(%d,%d,%d),"YD")' % (
+                    start_year, month, day, *end)
+                with self.subTest(expression=expression):
+                    self.assertEqual(p.parse(expression),
+                                     {'result': expected, 'error': None})
+
     def test_edate(self):
         p = Parser(debug=True)
         ret = p.parse('EDATE(DATE(2019,10,6), -1437)')
