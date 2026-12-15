@@ -454,6 +454,41 @@ class TestDateAndTime(unittest.TestCase):
         self.assertEqual(ret['error'], None)
 
 
+    def test_datedif_discards_each_serials_time_before_comparison(self):
+        p = Parser()
+        for unit in ('Y', 'M', 'D', 'MD', 'YM', 'YD'):
+            for start, end, expected in (
+                (1.75, 1.25, 0), (1.25, 1.75, 0),
+                (0.75, 0.25, 0),
+                (1.75, 2.25, 1 if unit in ('D', 'MD', 'YD') else 0),
+            ):
+                expression = 'DATEDIF(%s,%s,"%s")' % (start, end, unit)
+                with self.subTest(expression=expression):
+                    self.assertEqual(p.parse(expression),
+                                     {'result': expected, 'error': None})
+            expression = 'DATEDIF(2.25,1.75,"' + unit + '")'
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': None, 'error': '#NUM!'})
+                self.assertEqual(p.parse('IFERROR(' + expression + ',99)'),
+                                 {'result': 99, 'error': None})
+
+    def test_datedif_ignores_time_in_date_strings_and_callback_values(self):
+        p = Parser()
+        p.set_function('START', lambda: datetime.datetime(2020, 1, 1, 18))
+        for end in (datetime.datetime(2020, 1, 1, 6), datetime.date(2020, 1, 1)):
+            p.set_function('END', lambda: end)
+            for unit in ('Y', 'M', 'D', 'MD', 'YM', 'YD'):
+                expression = 'DATEDIF(START(),END(),"' + unit + '")'
+                with self.subTest(expression=expression, end=end):
+                    self.assertEqual(p.parse(expression), {'result': 0, 'error': None})
+        for start, end in (
+            ('"2020-01-01 18:00"', '"2020-01-02 06:00"'),
+            ('"1.75"', '"2.25"'),
+        ):
+            expression = 'DATEDIF(' + start + ',' + end + ',"D")'
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': 1, 'error': None})
+
     def test_datedif_rejects_invalid_units_even_for_equal_dates(self):
         p = Parser()
         for end_day in (1, 2):

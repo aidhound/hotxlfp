@@ -137,6 +137,9 @@ def DATEDIF(start_date, end_date, unit):
     end_date = utils.parse_date(end_date)
     if isinstance(end_date, error.XLError):
         return end_date
+    # DATEDIF compares calendar days, discarding each operand's time first.
+    start_date = start_date.date()
+    end_date = end_date.date()
     if type(unit) != str:
         return error.NUM
     unit = unit.lower()
