@@ -3,13 +3,13 @@ import re
 import fnmatch
 import itertools
 from functools import wraps
+from inspect import signature
 from .._compat import number_types, string_types
+# Keep the existing date utility imports available to callers.
+from ..helper.date import date_1900, epoch, epoch_seconds, parse_date, serialize_date, to_date
 from ..helper.number import to_number
 import operator
 from . import error
-import datetime
-import time
-from dateutil.parser import parse as to_date
 
 DEFAULT = lambda: 0
 
@@ -127,11 +127,14 @@ def map_arrays(function, left, right, *others):
 
     shapes = []
     for value in arguments:
+        # A scalar takes up one cell when we're working out the result size.
         size = array_shape(value) if isinstance(value, (list, tuple)) else (1, 1)
         if isinstance(size, error.XLError):
             return size
         shapes.append(size)
 
+    # Work out the row and column counts separately. Use the largest size
+    # unless an input is empty on that axis: zero can pair with one, but not two or more.
     shape = []
     for sizes in zip(*shapes):
         largest = max(sizes)
@@ -142,7 +145,8 @@ def map_arrays(function, left, right, *others):
         else:
             shape.append(largest)
 
-    # Retain the first array's outer container and the first matrix's rows.
+    # Keep the first array's outer type. A flat vector has no row containers,
+    # so we take those from the first input that has rows of its own.
     row_templates = None
     for array in arrays:
         if array and isinstance(array[0], (list, tuple)):
@@ -152,6 +156,8 @@ def map_arrays(function, left, right, *others):
     operands = tuple(zip(arguments, shapes))
     result = []
     for row in range(shape[0]):
+        # For each output cell, ask array_value what each input contributes.
+        # It handles repeating values and filling gaps with #N/A.
         values = [
             function(*(array_value(value, size, row, column) for value, size in operands))
             for column in range(shape[1])
@@ -162,6 +168,25 @@ def map_arrays(function, left, right, *others):
         else:
             result.append(values[0])
     return type(arrays[0])(result)
+
+
+def elementwise(function):
+    """Broadcast arguments of a formula with two or more positional parameters.
+
+    Place outside scalar validation decorators so they run for each cell.
+    """
+    call_signature = signature(function)
+    parameter_count = len(call_signature.parameters)
+
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        if kwargs or len(args) != parameter_count:
+            bound = call_signature.bind(*args, **kwargs)
+            bound.apply_defaults()
+            args = bound.args
+        return map_arrays(function, *args)
+
+    return wrapped
 
 
 def inumbers(l, try_parse=False, text_is_zero=False, ignore_booleans=False):
@@ -361,55 +386,3 @@ def propagate_errors(*, nested=False):
             return function(*args, **kwargs)
         return wrapped
     return decorate
-
-
-# Serial-zero baseline for Excel's 1900 date system.
-date_1900 = datetime.datetime(1899, 12, 31)
-epoch = datetime.datetime(1970, 1, 1)
-
-
-def epoch_seconds(date):
-    return (date - epoch).total_seconds()
-
-
-def parse_date(date):
-    if isinstance(date, error.XLError):
-        return date
-    if isinstance(date, datetime.datetime):
-        return date
-    if isinstance(date, datetime.date):
-        return datetime.datetime(date.year, date.month, date.day)
-    date = to_number(date)
-    if isinstance(date, error.XLError):
-        return date
-    if isinstance(date, (int, float)):
-        if date < 0:
-            return error.NUM
-        if date < 1:
-            # Represent Excel's January 0 using the preceding real calendar day.
-            return date_1900 + datetime.timedelta(days=date)
-        if date <= 60:
-            return epoch + datetime.timedelta(seconds=(epoch_seconds(date_1900) + date * 86400))
-        try:
-            return epoch + datetime.timedelta(seconds=(epoch_seconds(date_1900) + (date - 1) * 86400))
-        except OverflowError:
-            return error.NUM
-    if isinstance(date, string_types):
-        try:
-            return to_date(date)
-        except (ValueError, OverflowError):
-            pass
-    return error.VALUE
-
-
-def serialize_date(date):
-    """Return a 1900-system serial, reserving 60 for Excel's fictitious date."""
-    date = parse_date(date)
-    if isinstance(date, error.XLError):
-        return date
-    if not isinstance(date, datetime.datetime):
-        return error.VALUE
-    days = (date - date_1900).total_seconds() / 86400
-    # For Lotus 1-2-3 compatibility, Excel treats 1900 as a leap year.
-    # Reserve serial 60 for the fictitious February 29, which datetime cannot represent.
-    return days + (0 if date < datetime.datetime(1900, 3, 1) else 1)

@@ -8,24 +8,14 @@ from . import error
 from . import utils
 import datetime
 import calendar
-import math
+from ..helper.date import date_1900, parse_date, parse_date_components, serialize_date
 from ..helper.number import to_number
 
 
-def parse_date_components(*values):
-    components = []
-    for value in values:
-        number = utils.parse_number(value)
-        if isinstance(number, error.XLError):
-            return number
-        if isinstance(number, complex):
-            return error.VALUE
-        components.append(math.floor(number))
-    return components
-
-
+@dispatcher.register_for('DATE')
+@utils.elementwise
 @utils.propagate_errors()
-def make_date(year, month, day):
+def DATE(year, month, day):
     components = parse_date_components(year, month, day)
     if isinstance(components, error.XLError):
         return components
@@ -40,16 +30,13 @@ def make_date(year, month, day):
         return error.NUM
     first = datetime.datetime(year, month_index + 1, 1)
     # Apply the day offset in serial days, including Excel's 1900 leap-year gap.
-    return utils.parse_date(int(utils.serialize_date(first)) + day - 1)
+    return parse_date(int(serialize_date(first)) + day - 1)
 
 
-@dispatcher.register_for('DATE')
-def DATE(year, month, day):
-    return utils.map_arrays(make_date, year, month, day)
-
-
+@dispatcher.register_for('TIME')
+@utils.elementwise
 @utils.propagate_errors()
-def make_time(hour, minute, second):
+def TIME(hour, minute, second):
     components = parse_date_components(hour, minute, second)
     if isinstance(components, error.XLError):
         return components
@@ -59,19 +46,14 @@ def make_time(hour, minute, second):
     seconds = (hour * 60 + minute) * 60 + second
     if seconds < 0:
         return error.NUM
-    return utils.date_1900 + datetime.timedelta(seconds=seconds % 86400)
-
-
-@dispatcher.register_for('TIME')
-def TIME(hour, minute, second):
-    return utils.map_arrays(make_time, hour, minute, second)
+    return date_1900 + datetime.timedelta(seconds=seconds % 86400)
 
 
 def map_date(value, function):
     """Apply a function to parsed dates while preserving shape and cell errors."""
     if isinstance(value, (list, tuple)):
         return type(value)(map_date(item, function) for item in value)
-    date = utils.parse_date(value)
+    date = parse_date(value)
     if isinstance(date, error.XLError):
         return date
     return function(date)
@@ -79,13 +61,13 @@ def map_date(value, function):
 
 @dispatcher.register_for('DATEVALUE')
 def DATEVALUE(date):
-    return map_date(date, lambda value: utils.serialize_date(value.date()))
+    return map_date(date, lambda value: serialize_date(value.date()))
 
 
 @dispatcher.register_for('TIMEVALUE')
 def TIMEVALUE(time):
-    return map_date(time, lambda value: utils.serialize_date(
-        datetime.datetime.combine(utils.date_1900, value.time())))
+    return map_date(time, lambda value: serialize_date(
+        datetime.datetime.combine(date_1900, value.time())))
 
 
 def date_part(value, part):
@@ -128,13 +110,15 @@ def TODAY():
     return datetime.datetime(today.year, today.month, today.day)
 
 
+@dispatcher.register_for('DAYS')
+@utils.elementwise
 @utils.propagate_errors()
-def days_between(end_date, start_date):
+def DAYS(end_date, start_date):
     days = []
     for value in (end_date, start_date):
         value = to_number(0 if value is None else value)
         if not isinstance(value, (int, float)):
-            value = utils.serialize_date(value)
+            value = serialize_date(value)
         if isinstance(value, error.XLError):
             return value
         # Serials must be before January 1, 10000, including fractional times.
@@ -144,22 +128,19 @@ def days_between(end_date, start_date):
     return days[0] - days[1]
 
 
-@dispatcher.register_for('DAYS')
-def DAYS(end_date, start_date):
-    return utils.map_arrays(days_between, end_date, start_date)
-
-
 @dispatcher.register_for('NOW')
 def NOW():
     return datetime.datetime.now()
 
 
+@dispatcher.register_for('DATEDIF')
+@utils.elementwise
 @utils.propagate_errors()
-def date_difference(start_date, end_date, unit):
-    start_date = utils.parse_date(start_date)
+def DATEDIF(start_date, end_date, unit):
+    start_date = parse_date(start_date)
     if isinstance(start_date, error.XLError):
         return start_date
-    end_date = utils.parse_date(end_date)
+    end_date = parse_date(end_date)
     if isinstance(end_date, error.XLError):
         return end_date
     # DATEDIF compares calendar days, discarding each operand's time first.
@@ -178,7 +159,7 @@ def date_difference(start_date, end_date, unit):
         if unit == 'm':
             return (end_date.year - start_date.year) * 12 + end_date.month - start_date.month - (1 if end_date.day < start_date.day else 0)
         if unit == 'd':
-            return int(utils.serialize_date(end_date) - utils.serialize_date(start_date))
+            return int(serialize_date(end_date) - serialize_date(start_date))
         if unit == 'md':
             start_day = start_date.day
             end_day = end_date.day
@@ -206,23 +187,20 @@ def date_difference(start_date, end_date, unit):
                 # In the end year, Feb 29 instead rolls forward to March 1.
                 anniversary = datetime.datetime(end_date.year, start_date.month, 1)
                 anniversary += datetime.timedelta(days=start_date.day - 1)
-            return int(utils.serialize_date(end_date) - utils.serialize_date(anniversary))
+            return int(serialize_date(end_date) - serialize_date(anniversary))
     return error.NUM
 
 
-@dispatcher.register_for('DATEDIF')
-def DATEDIF(start_date, end_date, unit):
-    return utils.map_arrays(date_difference, start_date, end_date, unit)
-
-
+@dispatcher.register_for('EDATE')
+@utils.elementwise
 @utils.propagate_errors()
-def shift_months(start_date, month):
+def EDATE(start_date, month):
     if isinstance(start_date, bool) or isinstance(month, bool):
         return error.VALUE
-    start_date = utils.parse_date(0 if start_date is None else start_date)
+    start_date = parse_date(0 if start_date is None else start_date)
     if isinstance(start_date, error.XLError):
         return start_date
-    zero_day = start_date.date() == utils.date_1900.date()
+    zero_day = start_date.date() == date_1900.date()
     month = utils.parse_number(0 if month is None else month)
     if isinstance(month, error.XLError):
         return month
@@ -233,7 +211,7 @@ def shift_months(start_date, month):
         if month < 0:
             return error.NUM
         if month == 0:
-            return utils.date_1900
+            return date_1900
     year = start_date.year + (month // 12)
     month = start_date.month + (month % 12)
     if month > 12:
@@ -249,14 +227,11 @@ def shift_months(start_date, month):
     return datetime.datetime(year, month, day)
 
 
-@dispatcher.register_for('EDATE')
-def EDATE(start_date, month):
-    return utils.map_arrays(shift_months, start_date, month)
-
-
+@dispatcher.register_for('WEEKDAY')
+@utils.elementwise
 @utils.propagate_errors()
-def weekday_number(date, return_type):
-    date = utils.parse_date(date)
+def WEEKDAY(date, return_type=1):
+    date = parse_date(date)
     if isinstance(date, error.XLError):
         return date
     weekday = date.weekday()
@@ -272,8 +247,3 @@ def weekday_number(date, return_type):
             return 1
         return weekday + 2
     return error.NUM
-
-
-@dispatcher.register_for('WEEKDAY')
-def WEEKDAY(date, return_type=1):
-    return utils.map_arrays(weekday_number, date, return_type)
