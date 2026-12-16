@@ -25,6 +25,12 @@ class TestHelper(unittest.TestCase):
             with self.subTest(round_trip=value):
                 self.assertEqual(utils.serialize_date(utils.parse_date(value)), value)
 
+    def test_parse_date_returns_num_for_serial_overflow(self):
+        for value in (2958466, '2958466.5', 1e308, 10 ** 400):
+            with self.subTest(value=value):
+                self.assertIs(utils.parse_date(value), error.NUM)
+        self.assertEqual(utils.parse_date(2958465.5), datetime.datetime(9999, 12, 31, 12))
+
     def test_date_serialization_preserves_1900_boundaries_and_time_fractions(self):
         for value, expected in (
             (datetime.datetime(1900, 1, 1), 1),

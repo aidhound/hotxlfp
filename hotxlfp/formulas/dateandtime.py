@@ -52,52 +52,43 @@ def TIMEVALUE(time):
     return utils.serialize_date(datetime.datetime.combine(utils.date_1900, time.time()))
 
 
+def date_part(value, part):
+    if isinstance(value, (list, tuple)):
+        return type(value)(date_part(item, part) for item in value)
+    date = utils.parse_date(value)
+    if isinstance(date, error.XLError):
+        return date
+    return getattr(date, part)
+
+
 @dispatcher.register_for('YEAR')
 def YEAR(serial_number):
-    serial_number = utils.parse_date(serial_number)
-    if isinstance(serial_number, error.XLError):
-        return serial_number
-    return serial_number.year
+    return date_part(serial_number, 'year')
 
 
 @dispatcher.register_for('MONTH')
 def MONTH(serial_number):
-    serial_number = utils.parse_date(serial_number)
-    if isinstance(serial_number, error.XLError):
-        return serial_number
-    return serial_number.month
+    return date_part(serial_number, 'month')
 
 
 @dispatcher.register_for('DAY')
 def DAY(serial_number):
-    serial_number = utils.parse_date(serial_number)
-    if isinstance(serial_number, error.XLError):
-        return serial_number
-    return serial_number.day
+    return date_part(serial_number, 'day')
 
 
 @dispatcher.register_for('HOUR')
 def HOUR(serial_number):
-    serial_number = utils.parse_date(serial_number)
-    if isinstance(serial_number, error.XLError):
-        return serial_number
-    return serial_number.hour
+    return date_part(serial_number, 'hour')
 
 
 @dispatcher.register_for('MINUTE')
 def MINUTE(serial_number):
-    serial_number = utils.parse_date(serial_number)
-    if isinstance(serial_number, error.XLError):
-        return serial_number
-    return serial_number.minute
+    return date_part(serial_number, 'minute')
 
 
 @dispatcher.register_for('SECOND')
 def SECOND(serial_number):
-    serial_number = utils.parse_date(serial_number)
-    if isinstance(serial_number, error.XLError):
-        return serial_number
-    return serial_number.second
+    return date_part(serial_number, 'second')
 
 
 @dispatcher.register_for('TODAY')
@@ -106,9 +97,8 @@ def TODAY():
     return datetime.datetime(today.year, today.month, today.day)
 
 
-@dispatcher.register_for('DAYS')
 @utils.propagate_errors()
-def DAYS(end_date, start_date):
+def days_between(end_date, start_date):
     days = []
     for value in (end_date, start_date):
         value = to_number(0 if value is None else value)
@@ -121,6 +111,19 @@ def DAYS(end_date, start_date):
             return error.NUM
         days.append(int(value))
     return days[0] - days[1]
+
+
+@dispatcher.register_for('DAYS')
+def DAYS(end_date, start_date):
+    # Give scalar operands a singleton shape for the shared array mapper.
+    if isinstance(end_date, (list, tuple)):
+        if not isinstance(start_date, (list, tuple)):
+            start_date = (start_date,)
+    elif isinstance(start_date, (list, tuple)):
+        end_date = type(start_date)((end_date,))
+    else:
+        return days_between(end_date, start_date)
+    return utils.map_arrays(days_between, end_date, start_date)
 
 
 @dispatcher.register_for('NOW')

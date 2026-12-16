@@ -385,7 +385,10 @@ def parse_date(date):
             return date_1900 + datetime.timedelta(days=date)
         if date <= 60:
             return epoch + datetime.timedelta(seconds=(epoch_seconds(date_1900) + date * 86400))
-        return epoch + datetime.timedelta(seconds=(epoch_seconds(date_1900) + (date - 1) * 86400))
+        try:
+            return epoch + datetime.timedelta(seconds=(epoch_seconds(date_1900) + (date - 1) * 86400))
+        except OverflowError:
+            return error.NUM
     if isinstance(date, string_types):
         try:
             return to_date(date)

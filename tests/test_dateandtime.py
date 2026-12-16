@@ -164,6 +164,41 @@ class TestDateAndTime(unittest.TestCase):
                 self.assertEqual(p.parse('IFERROR(' + expression + ',99)'),
                                  {'result': 99, 'error': None})
 
+    def test_days_broadcasts_arrays_of_dates(self):
+        p = Parser()
+        p.set_function('ENDS', lambda: (datetime.date(2024, 1, 3),
+                                       datetime.datetime(2024, 1, 6, 6)))
+        p.set_function('STARTS', lambda: (datetime.datetime(2024, 1, 1, 18),
+                                         datetime.date(2024, 1, 2)))
+        for expression, expected in (
+            ('DAYS(ENDS(),STARTS())', (2, 4)),
+            ('DAYS(ENDS(),"2024-01-01")', (2, 5)),
+            ('DAYS("2024-01-06",STARTS())', (5, 4)),
+            ('DAYS({"2024-01-03";"2024-01-06"},{"2024-01-01";"2024-01-02"})', [[2], [4]]),
+            ('DAYS({3.25;6.25},{1.75,2.75})', [[2, 1], [5, 4]]),
+            ('DAYS({3,6},{1})', [[2, 5]]),
+            ('DAYS({3},1)', [[2]]), ('DAYS(3,{1})', [[2]]),
+            ('DAYS({NULL,2.25},1.75)', [[-1, 1]]),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
+    def test_days_keeps_array_errors_in_their_cells(self):
+        p = Parser()
+        p.set_function('ENDS', lambda: [3, 6, 9])
+        p.set_function('STARTS', lambda: [1, 2])
+        na = error.NOT_AVAILABLE
+        for expression, expected in (
+            ('DAYS(ENDS(),STARTS())', [2, 4, na]),
+            ('IFNA(DAYS(ENDS(),STARTS()),99)', [2, 4, 99]),
+            ('DAYS({3;#N/A},{1;2})', [[2], [na]]),
+            ('IFNA(DAYS({3;#N/A;-1},1),99)', [[2], [99], [error.NUM]]),
+            ('IFERROR(DAYS({3,"bad",2958466},1),99)', [[2, 99, 99]]),
+            ('DAYS(#N/A,{1,2})', [[na, na]]),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
     def test_edate_zero_day_inputs_shift_to_month_ends(self):
         p = Parser()
         p.set_function('BLANK', lambda: None)
@@ -320,6 +355,40 @@ class TestDateAndTime(unittest.TestCase):
         ret = p.parse('DATEVALUE("2011/02/23")')
         self.assertEqual(ret['result'], 40597)
         self.assertEqual(ret['error'], None)
+
+    def test_date_extractors_apply_to_each_array_cell(self):
+        p = Parser()
+        p.set_function('DATES', lambda: (
+            (datetime.date(2023, 5, 6), datetime.datetime(2024, 7, 8, 9, 10, 11)),
+        ))
+        for expression, expected in (
+            ('YEAR({44927;45292})', [[2023], [2024]]),
+            ('MONTH({45292,45323})', [[1, 2]]),
+            ('DAY({"2024-01-03"})', [[3]]),
+            ('HOUR({0.25;0.5})', [[6], [12]]),
+            ('MINUTE({0.03125;0.015625})', [[45], [22]]),
+            ('SECOND({0.03125;0.015625})', [[0], [30]]),
+            ('YEAR(DATES())', ((2023, 2024),)),
+            ('SECOND(DATES())', ((0, 11),)),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
+    def test_date_extractors_preserve_errors_per_cell(self):
+        p = Parser().set_function('DATES', lambda: [45292, error.NOT_AVAILABLE, 'bad', -1])
+        for expression, expected in (
+            ('YEAR(DATES())', [2024, error.NOT_AVAILABLE, error.VALUE, error.NUM]),
+            ('IFNA(YEAR(DATES()),99)', [2024, 99, error.VALUE, error.NUM]),
+            ('IFERROR(YEAR(DATES()),99)', [2024, 99, 99, 99]),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
+    def test_date_serial_overflow_is_catchable_per_cell(self):
+        p = Parser()
+        self.assertEqual(p.parse('YEAR(2958466)'), {'result': None, 'error': '#NUM!'})
+        self.assertEqual(p.parse('IFERROR(YEAR({2958465.5,2958466}),99)'),
+                         {'result': [[9999, 99]], 'error': None})
 
     def test_year(self):
         p = Parser(debug=True)
