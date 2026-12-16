@@ -356,6 +356,23 @@ class TestDateAndTime(unittest.TestCase):
         self.assertEqual(ret['result'], 40597)
         self.assertEqual(ret['error'], None)
 
+    def test_datevalue_and_timevalue_apply_to_each_array_cell(self):
+        p = Parser()
+        p.set_function('DATES', lambda: (datetime.datetime(2024, 1, 1, 12),
+                                        datetime.date(2024, 1, 2)))
+        for expression, expected in (
+            ('DATEVALUE({"2024-01-01 12:00";"2024-01-02"})', [[45292], [45293]]),
+            ('TIMEVALUE({"12:00","06:00"})', [[0.5, 0.25]]),
+            ('DATEVALUE({45292.5})', [[45292]]),
+            ('TIMEVALUE({45292.5})', [[0.5]]),
+            ('DATEVALUE(DATES())', (45292, 45293)),
+            ('TIMEVALUE(DATES())', (0.5, 0)),
+            ('IFNA(DATEVALUE({45292.5,#N/A,"bad"}),99)', [[45292, 99, error.VALUE]]),
+            ('IFERROR(TIMEVALUE({45292.5,#DIV/0!,-1}),99)', [[0.5, 99, 99]]),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
     def test_date_extractors_apply_to_each_array_cell(self):
         p = Parser()
         p.set_function('DATES', lambda: (

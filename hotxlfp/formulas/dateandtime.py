@@ -35,30 +35,29 @@ def TIME(hour, minute, second):
     return utils.date_1900.replace(hour=hour, minute=minute, second=second)
 
 
-@dispatcher.register_for('DATEVALUE')
-def DATEVALUE(date):
-    date = utils.parse_date(date)
-    if isinstance(date, error.XLError):
-        return date
-    return utils.serialize_date(date.date())
-
-
-@dispatcher.register_for('TIMEVALUE')
-@utils.propagate_errors()
-def TIMEVALUE(time):
-    time = utils.parse_date(time)
-    if isinstance(time, error.XLError):
-        return time
-    return utils.serialize_date(datetime.datetime.combine(utils.date_1900, time.time()))
-
-
-def date_part(value, part):
+def map_date(value, function):
+    """Apply a function to parsed dates while preserving shape and cell errors."""
     if isinstance(value, (list, tuple)):
-        return type(value)(date_part(item, part) for item in value)
+        return type(value)(map_date(item, function) for item in value)
     date = utils.parse_date(value)
     if isinstance(date, error.XLError):
         return date
-    return getattr(date, part)
+    return function(date)
+
+
+@dispatcher.register_for('DATEVALUE')
+def DATEVALUE(date):
+    return map_date(date, lambda value: utils.serialize_date(value.date()))
+
+
+@dispatcher.register_for('TIMEVALUE')
+def TIMEVALUE(time):
+    return map_date(time, lambda value: utils.serialize_date(
+        datetime.datetime.combine(utils.date_1900, value.time())))
+
+
+def date_part(value, part):
+    return map_date(value, lambda date: getattr(date, part))
 
 
 @dispatcher.register_for('YEAR')
