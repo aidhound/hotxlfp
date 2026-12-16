@@ -1,5 +1,11 @@
 # hotxlfp changelog
 
+## 1.1.2
+
+* Add `SMALL` to return the kth smallest numeric value in an array or range.
+* Add element-wise array support to `DATE`, `TIME`, `DATEVALUE`, `TIMEVALUE`, `YEAR`, `MONTH`, `DAY`, `HOUR`, `MINUTE`, `SECOND`, `DAYS`, `DATEDIF`, `EDATE`, and `WEEKDAY`. Broadcast scalars and singleton dimensions, preserve array shape, and return `#N/A` for unmatched cells.
+* Normalize overflowing date and time components, such as February 30 and hour 24. Return catchable `#NUM!` for date serial overflow and `#VALUE!` for invalid date text or complex inputs, so one bad cell does not discard the entire result.
+
 ## 1.1.1
 
 * Make `AVERAGE`, `AVERAGEIF` and `AVERAGEIFS` ignore Boolean values inside ranges, while preserving direct `AVERAGE` Boolean arguments, numeric-string conversion and typed errors. `AVERAGEA` remains unchanged.
