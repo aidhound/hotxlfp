@@ -373,6 +373,38 @@ class TestDateAndTime(unittest.TestCase):
             with self.subTest(expression=expression):
                 self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
 
+    def test_three_argument_date_functions_broadcast_all_arguments(self):
+        p = Parser()
+        p.set_function('MONTHS', lambda: (1, 2))
+        for expression, expected in (
+            ('DATE({2023;2024},{1,2},{2;3})',
+             [[datetime.datetime(2023, 1, 2), datetime.datetime(2023, 2, 2)],
+              [datetime.datetime(2024, 1, 3), datetime.datetime(2024, 2, 3)]]),
+            ('DATE(2024,MONTHS(),1)', (datetime.datetime(2024, 1, 1),
+                                      datetime.datetime(2024, 2, 1))),
+            ('TIME({1;2},{30,45},{0;15})',
+             [[datetime.datetime(1899, 12, 31, 1, 30), datetime.datetime(1899, 12, 31, 1, 45)],
+              [datetime.datetime(1899, 12, 31, 2, 30, 15), datetime.datetime(1899, 12, 31, 2, 45, 15)]]),
+            ('TIME(1,30,{15})', [[datetime.datetime(1899, 12, 31, 1, 30, 15)]]),
+            ('DATEDIF({45292;45293},{45659;45660},{"D","M"})', [[367, 12], [367, 12]]),
+            ('DATEDIF(45292,45659,{"D"})', [[367]]),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
+    def test_three_argument_date_functions_keep_errors_per_cell(self):
+        p = Parser()
+        for expression, expected in (
+            ('DATE(2024,1,{1,#N/A})', [[datetime.datetime(2024, 1, 1), error.NOT_AVAILABLE]]),
+            ('IFNA(TIME(1,{30;45},{0;#N/A;15}),99)',
+             [[datetime.datetime(1899, 12, 31, 1, 30)], [99], [99]]),
+            ('DATEDIF(45292,{45294;45297;45300},{"D";"BAD"})',
+             [[2], [error.NUM], [error.NOT_AVAILABLE]]),
+            ('IFERROR(DATEDIF(45292,{45294;45297;45300},{"D";"BAD"}),99)', [[2], [99], [99]]),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
     def test_date_extractors_apply_to_each_array_cell(self):
         p = Parser()
         p.set_function('DATES', lambda: (

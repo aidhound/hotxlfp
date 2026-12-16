@@ -11,9 +11,8 @@ import calendar
 from ..helper.number import to_number
 
 
-@dispatcher.register_for('DATE')
 @utils.propagate_errors()
-def DATE(year, month, day):
+def make_date(year, month, day):
     year = utils.parse_number(year)
     month = utils.parse_number(month)
     day = utils.parse_number(day)
@@ -24,15 +23,24 @@ def DATE(year, month, day):
     return datetime.datetime(year, month, day)
 
 
-@dispatcher.register_for('TIME')
+@dispatcher.register_for('DATE')
+def DATE(year, month, day):
+    return utils.map_arrays(make_date, year, month, day)
+
+
 @utils.propagate_errors()
-def TIME(hour, minute, second):
+def make_time(hour, minute, second):
     hour = utils.parse_number(hour)
     minute = utils.parse_number(minute)
     second = utils.parse_number(second)
     if utils.any_is_error((hour, minute, second)):
         return error.VALUE
     return utils.date_1900.replace(hour=hour, minute=minute, second=second)
+
+
+@dispatcher.register_for('TIME')
+def TIME(hour, minute, second):
+    return utils.map_arrays(make_time, hour, minute, second)
 
 
 def map_date(value, function):
@@ -122,9 +130,8 @@ def NOW():
     return datetime.datetime.now()
 
 
-@dispatcher.register_for('DATEDIF')
 @utils.propagate_errors()
-def DATEDIF(start_date, end_date, unit):
+def date_difference(start_date, end_date, unit):
     start_date = utils.parse_date(start_date)
     if isinstance(start_date, error.XLError):
         return start_date
@@ -177,6 +184,11 @@ def DATEDIF(start_date, end_date, unit):
                 anniversary += datetime.timedelta(days=start_date.day - 1)
             return int(utils.serialize_date(end_date) - utils.serialize_date(anniversary))
     return error.NUM
+
+
+@dispatcher.register_for('DATEDIF')
+def DATEDIF(start_date, end_date, unit):
+    return utils.map_arrays(date_difference, start_date, end_date, unit)
 
 
 @utils.propagate_errors()

@@ -114,49 +114,46 @@ def array_value(value, shape, row, column):
     return values[column] if isinstance(values, (list, tuple)) else values
 
 
-def map_arrays(function, left, right):
-    """Apply a function to two scalars or to broadcast array cells.
+def map_arrays(function, left, right, *others):
+    """Apply a function to scalar arguments or to broadcast array cells.
 
     Scalars and singleton dimensions repeat. Flat vectors are columns.
     Unmatched cells supply #N/A to the function, which decides how to handle it.
     """
-    if isinstance(left, (list, tuple)):
-        if not isinstance(right, (list, tuple)):
-            right = (right,)
-    elif isinstance(right, (list, tuple)):
-        left = type(right)((left,))
-    else:
-        return function(left, right)
+    arguments = (left, right, *others)
+    arrays = [value for value in arguments if isinstance(value, (list, tuple))]
+    if not arrays:
+        return function(*arguments)
 
-    left_shape = array_shape(left)
-    if isinstance(left_shape, error.XLError):
-        return left_shape
-    right_shape = array_shape(right)
-    if isinstance(right_shape, error.XLError):
-        return right_shape
+    shapes = []
+    for value in arguments:
+        size = array_shape(value) if isinstance(value, (list, tuple)) else (1, 1)
+        if isinstance(size, error.XLError):
+            return size
+        shapes.append(size)
 
     shape = []
-    for left_size, right_size in zip(left_shape, right_shape):
-        if left_size == 0 or right_size == 0:
-            if max(left_size, right_size) > 1:
+    for sizes in zip(*shapes):
+        largest = max(sizes)
+        if 0 in sizes:
+            if largest > 1:
                 return error.VALUE
             shape.append(0)
         else:
-            shape.append(max(left_size, right_size))
+            shape.append(largest)
 
-    # Retain the left array's containers; a right-hand matrix supplies row
-    # containers when broadcasting a flat left vector into a matrix.
+    # Retain the first array's outer container and the first matrix's rows.
     row_templates = None
-    for array in (left, right):
+    for array in arrays:
         if array and isinstance(array[0], (list, tuple)):
             row_templates = array
             break
 
+    operands = tuple(zip(arguments, shapes))
     result = []
     for row in range(shape[0]):
         values = [
-            function(array_value(left, left_shape, row, column),
-                     array_value(right, right_shape, row, column))
+            function(*(array_value(value, size, row, column) for value, size in operands))
             for column in range(shape[1])
         ]
         if row_templates is not None:
@@ -164,7 +161,7 @@ def map_arrays(function, left, right):
             result.append(row_type(values))
         else:
             result.append(values[0])
-    return type(left)(result)
+    return type(arrays[0])(result)
 
 
 def inumbers(l, try_parse=False, text_is_zero=False, ignore_booleans=False):
