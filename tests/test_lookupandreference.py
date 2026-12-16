@@ -360,6 +360,88 @@ class TestLookupAndReference(unittest.TestCase):
             with self.subTest(expression=expression):
                 self.assertEqual(p.parse(expression), {'result': result, 'error': code})
 
+    def test_xlookup_exact_matches_and_fallbacks(self):
+        p = Parser()
+        p.set_function('KEYS', lambda: ('a', None, ''))
+        p.set_function('VALUES', lambda: (10, 20, 30))
+        for expression, expected in (
+            ('XLOOKUP("B",{"a";"b"},{10;20})', 20),
+            ('XLOOKUP(1,{"1";1},{10;20})', 10),
+            ('XLOOKUP("1",{1;"1"},{10;20})', 10),
+            ('XLOOKUP(1,{TRUE;"1.0";1},{10;20;30})', 20),
+            ('XLOOKUP("NaN",{"nan";1},{10;20})', 10),
+            ('XLOOKUP(TRUE(),{1;TRUE},{10;20})', 20),
+            ('XLOOKUP("a*",{"alpha";"a*"},{10;20})', 20),
+            ('XLOOKUP(2,{#DIV/0!;2},{10;20},99)', 20),
+            ('XLOOKUP(2,{1;2},{10;20},#DIV/0!)', 20),
+            ('XLOOKUP(3,{1;2},{10;20},"")', ''),
+            ('XLOOKUP(3,{1;2},{10;20},0)', 0),
+            ('XLOOKUP(,KEYS(),VALUES())', 20),
+            ('XLOOKUP("",KEYS(),VALUES())', 30),
+            ('XLOOKUP(DATE(2024,1,1),{45292;45293},{NULL;20})', 0),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+        for expression, code in (
+            ('XLOOKUP(2,{1;2},{10;#N/A},99)', '#N/A'),
+            ('XLOOKUP(3,{1;2},{10;20},,0)', '#N/A'),
+            ('XLOOKUP(3,{1;2},{10;20},#DIV/0!)', '#DIV/0!'),
+            ('XLOOKUP(2,{1;2},{10,20})', '#VALUE!'),
+            ('XLOOKUP(2,{1,2;3,4},{10;20})', '#VALUE!'),
+            ('XLOOKUP(2,{1;2},{10;20},99,4)', '#VALUE!'),
+            ('XLOOKUP(2,{1;2},{10;20},99,0,0)', '#VALUE!'),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': None, 'error': code})
+
+    def test_xlookup_match_and_search_modes(self):
+        p = Parser()
+        for expression, expected in (
+            ('XLOOKUP(2,{2;2;3},{10;20;30})', 10),
+            ('XLOOKUP(2,{2;2;3},{10;20;30},,0,-1)', 20),
+            ('XLOOKUP(5,{6;2;4;1},{60;20;40;10},99,-1)', 40),
+            ('XLOOKUP(5,{6;2;4;1},{60;20;40;10},99,1)', 60),
+            ('XLOOKUP(5,{2;2;6},{10;20;30},99,-1,-1)', 20),
+            ('XLOOKUP(2,{1;2;2;2;3},{10;20;30;40;50},99,0,2)', 20),
+            ('XLOOKUP(2,{3;2;2;2;1},{10;20;30;40;50},99,0,-2)', 40),
+            ('XLOOKUP(5,{1;2;2;2;6},{10;20;30;40;50},99,-1,2)', 40),
+            ('XLOOKUP(5,{6;2;2;2;1},{10;20;30;40;50},99,-1,-2)', 20),
+            ('XLOOKUP(5,{6;4;2},{60;40;20},99,1,-2)', 60),
+            ('XLOOKUP("5",{1;"4";6},{10;40;60},99,-1,2)', 40),
+            ('XLOOKUP("2",{"1";"2";"10"},{10;20;30},99,0,2)', 20),
+            ('XLOOKUP("2",{"10";"2";"1"},{30;20;10},99,0,-2)', 20),
+            ('XLOOKUP("a~?",{"a?";"ab"},{10;20},99,2)', 10),
+            ('XLOOKUP("a*",{"alpha";"apple"},{10;20},99,2,-1)', 20),
+            ('XLOOKUP("1*",{1;"12"},{10;20},99,2)', 20),
+            ('XLOOKUP("ph",{"alfa";"alpha"},{10;20},99,3)', 20),
+            ('XLOOKUP("ALP",{"alfa";"alpha"},{10;20},99,3)', 99),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+        for expression in (
+            ('XLOOKUP("a*",{"alpha"},{10},99,2,2)'),
+            ('XLOOKUP("[",{"alpha"},{10},99,3)'),
+            ('XLOOKUP("a{4294967296}",{"a"},{1},99,3)'),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': None, 'error': '#VALUE!'})
+
+        self.assertEqual(p.parse('IFERROR(XLOOKUP("a{4294967296}",{"a"},{1},99,3),17)'),
+                         {'result': 17, 'error': None})
+
+    def test_xlookup_returns_rows_columns_and_array_of_matches(self):
+        p = Parser().set_function('KEYS', lambda: (1, 2))
+        for expression, expected in (
+            ('XLOOKUP(2,KEYS(),{10,11;20,21})', [[20, 21]]),
+            ('XLOOKUP(2,{1,2},{10,20;11,21})', [[20], [21]]),
+            ('XLOOKUP(1,{1},{10;20})', [[10], [20]]),
+            ('XLOOKUP(9,{1},{10},{99,100})', [[99, 100]]),
+            ('XLOOKUP({2;1;3},KEYS(),{10,11;20,21},99)', [[20], [10], [99]]),
+            ('IFNA(XLOOKUP({2,3;#N/A,1},KEYS(),{10;20}),99)', [[20, 99], [99, 10]]),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
     def test_match(self):
         p = Parser(debug=True)
         ret = p.parse('MATCH(39,{25,38,40,41},1)')

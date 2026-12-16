@@ -87,8 +87,13 @@ Numeric conversion happens inside individual functions. Arithmetic, COUNT, SUM/P
 the mean and deviation functions, MAX/MIN/MAXIFS, and the variance functions
 accept numeric strings, including inside arrays, regardless of the source
 field type. For example, `SUM({5,"7"})` returns 12.
-Exact MATCH also compares numbers and numeric strings numerically in either
-direction, returning the first matching position; booleans remain distinct.
+Exact MATCH and numeric XLOOKUP comparisons also treat numbers and numeric
+strings alike in either direction. Booleans remain distinct, and XLOOKUP
+wildcard and regex searches still match the original text.
+
+For binary XLOOKUP, sort numeric strings by their numeric value, not as text.
+For example, ascending search mode (`2`) expects `"1", "2", "10"`, not
+`"1", "10", "2"`. Descending search mode (`-2`) expects the reverse numeric order.
 
 This is not a global conversion: `ISNUMBER("7")` returns false. hotxlfp has no
 Excel-style cell-entry prefix: an apostrophe in a supplied string is part of

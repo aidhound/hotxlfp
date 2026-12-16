@@ -1,4 +1,4 @@
-# Supported Formulas - 165
+# Supported Formulas - 166
 
 * ABS
 * ACOS
@@ -163,11 +163,12 @@
 * VARP
 * VSTACK
 * WEEKDAY
+* XLOOKUP
 * XOR
 * YEAR
 
 
-# Not Yet Supported Formulas - 328
+# Not Yet Supported Formulas - 327
 
 * ACCRINT
 * ACCRINTM
@@ -488,7 +489,6 @@
 * WORKDAY
 * WORKDAY.INTL
 * XIRR
-* XLOOKUP
 * XMATCH
 * XNPV
 * YEARFRAC

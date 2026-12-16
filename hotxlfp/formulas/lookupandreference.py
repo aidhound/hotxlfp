@@ -2,6 +2,7 @@
 import fnmatch
 import datetime
 import re
+from bisect import bisect_left
 from itertools import islice
 from . import dispatcher
 from . import error
@@ -353,6 +354,146 @@ def MATCH(lookup_value, lookup_array, match_type=1):
                 index_value = value
 
     return index if index else error.NOT_AVAILABLE
+
+
+def xlookup_key(value):
+    """Order lookup keys, treating numeric text as numbers and keeping Booleans distinct."""
+    if isinstance(value, datetime.date):
+        value = utils.serialize_date(value)
+    if isinstance(value, bool):
+        return 2, value
+    if isinstance(value, (int, float)):
+        return 0, value
+    if isinstance(value, str):
+        number = to_number(value)
+        if isinstance(number, (int, float)):
+            return 0, number
+        return 1, value.casefold()
+    if value is None:
+        return 3, 0
+    return None  # Error cells and unsupported types aren't lookup candidates.
+
+
+def make_xlookup_index_function(vector, match_mode, search_mode):
+    """Return a function that finds the original index of a matching value."""
+    binary = abs(search_mode) == 2
+    indices = range(len(vector)) if search_mode > 0 else range(len(vector) - 1, -1, -1)
+    keys, positions = [], []
+    for index in indices:
+        key = xlookup_key(vector[index])
+        if key is not None:
+            keys.append(key)
+            positions.append(index)
+
+    def find_position(value):
+        if match_mode in (2, 3) and isinstance(value, str):
+            try:
+                matches = (utils.compile_criteria_pattern(value).match if match_mode == 2
+                           else re.compile(value).search)
+            except (re.error, OverflowError):
+                return error.VALUE
+            return next((index for index in positions
+                         if isinstance(vector[index], str) and matches(vector[index])), None)
+
+        key = xlookup_key(value)
+        if key is None:
+            return None
+        if binary:
+            index = bisect_left(keys, key)
+            if index < len(keys) and keys[index] == key:
+                return positions[index]
+            if match_mode == -1:
+                index -= 1
+            if match_mode in (-1, 1) and 0 <= index < len(keys) and keys[index][0] == key[0]:
+                return positions[index]
+            return None
+
+        best_key = best_position = None
+        for candidate, index in zip(keys, positions):
+            if candidate == key:
+                return index
+            if candidate[0] != key[0]:
+                continue
+            if (match_mode == -1 and candidate < key and (best_key is None or candidate > best_key)
+                    or match_mode == 1 and candidate > key and (best_key is None or candidate < best_key)):
+                best_key, best_position = candidate, index
+        return best_position
+
+    return find_position
+
+
+@dispatcher.register_for('XLOOKUP')
+def XLOOKUP(lookup_value, lookup_array, return_array, if_not_found=None,
+            match_mode=0, search_mode=1):
+    # The fallback is only used on a miss, so don't propagate it up front.
+    for value in (lookup_value, lookup_array, return_array, match_mode, search_mode):
+        if isinstance(value, error.XLError):
+            return value
+    match_mode = utils.parse_number(0 if match_mode is None else match_mode)
+    search_mode = utils.parse_number(1 if search_mode is None else search_mode)
+    for value in (match_mode, search_mode):
+        if isinstance(value, error.XLError):
+            return value
+        if isinstance(value, complex):
+            return error.VALUE
+    match_mode, search_mode = int(match_mode), int(search_mode)
+    if match_mode not in (-1, 0, 1, 2, 3) or search_mode not in (-2, -1, 1, 2):
+        return error.VALUE
+    if abs(search_mode) == 2 and match_mode in (2, 3):
+        return error.VALUE
+
+    if not isinstance(lookup_array, (list, tuple)):
+        lookup_array = [[lookup_array]]
+    if not isinstance(return_array, (list, tuple)):
+        return_array = [[return_array]]
+    lookup_shape = utils.array_shape(lookup_array)
+    return_shape = utils.array_shape(return_array, allow_nested=True)
+    if isinstance(lookup_shape, error.XLError) or isinstance(return_shape, error.XLError):
+        return error.VALUE
+    lookup_rows, lookup_columns = lookup_shape
+    return_rows, return_columns = return_shape
+    if 0 in lookup_shape or 0 in return_shape:
+        return error.VALUE
+    by_row = lookup_columns == 1 and lookup_rows == return_rows
+    by_column = lookup_rows == 1 and lookup_columns == return_columns
+    if not by_row and not by_column:
+        return error.VALUE
+
+    vector = ([utils.array_value(lookup_array, lookup_shape, row, 0) for row in range(lookup_rows)]
+              if by_row else list(lookup_array[0]))
+    find_position = make_xlookup_index_function(vector, match_mode, search_mode)
+    fallback = error.NOT_AVAILABLE if if_not_found is None else if_not_found
+
+    def lookup_one(value, *, scalar_only=False):
+        if isinstance(value, error.XLError):
+            return value
+        index = find_position(value)
+        if isinstance(index, error.XLError):
+            return index
+        if index is None:
+            if scalar_only and isinstance(fallback, (list, tuple)):
+                shape = utils.array_shape(fallback, allow_nested=True)
+                if isinstance(shape, error.XLError):
+                    return shape
+                return utils.array_value(fallback, shape, 0, 0)
+            return fallback
+        if scalar_only or (return_columns if by_row else return_rows) == 1:
+            result = utils.array_value(return_array, return_shape, index if by_row else 0,
+                                       0 if by_row else index)
+            return 0 if result is None else result
+        if by_row:
+            return [[0 if item is None else item for item in return_array[index]]]
+        return [[0 if row[index] is None else row[index]] for row in return_array]
+
+    if not isinstance(lookup_value, (list, tuple)):
+        return lookup_one(lookup_value)
+    shape = utils.array_shape(lookup_value)
+    if isinstance(shape, error.XLError):
+        return shape
+    if 0 in shape:
+        return error.CALC
+    return [[lookup_one(utils.array_value(lookup_value, shape, row, column), scalar_only=True)
+             for column in range(shape[1])] for row in range(shape[0])]
 
 
 @dispatcher.register_for('INDEX')

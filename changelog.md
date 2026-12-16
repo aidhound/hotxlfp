@@ -4,6 +4,7 @@
 
 * Add `FLATTEN` to expand nested arrays into a grid, with configurable padding and nesting depth. Array literals can now hold other arrays as cells.
 * Add `VSTACK` and `HSTACK` to append arrays vertically or horizontally, padding missing cells with `#N/A`.
+* Add `XLOOKUP` with exact, approximate, wildcard, and regex matching, forward and reverse searches, and binary search for sorted arrays.
 
 ## 1.1.3
 
