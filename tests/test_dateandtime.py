@@ -373,6 +373,45 @@ class TestDateAndTime(unittest.TestCase):
             with self.subTest(expression=expression):
                 self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
 
+    def test_date_normalizes_components_and_contains_array_errors(self):
+        p = Parser()
+        for expression, expected in (
+            ('DATE(2024,2,{29,30})', [[datetime.datetime(2024, 2, 29),
+                                      datetime.datetime(2024, 3, 1)]]),
+            ('DATE(2024,-0.9,1)', datetime.datetime(2023, 11, 1)),
+            ('DATE(2024.9,2.9,1.9)', datetime.datetime(2024, 2, 1)),
+            ('DATE(1900,1,0)', datetime.datetime(1899, 12, 31)),
+            ('IFERROR(DATE({2024,10000,-1},1,1),99)', [[datetime.datetime(2024, 1, 1), 99, 99]]),
+            ('DATE(9999,12,{31,32})', [[datetime.datetime(9999, 12, 31), error.NUM]]),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
+    def test_time_normalizes_components_and_contains_array_errors(self):
+        p = Parser()
+        midnight = datetime.datetime(1899, 12, 31)
+        for expression, expected in (
+            ('TIME({23,24},0,0)', [[midnight.replace(hour=23), midnight]]),
+            ('TIME(1.9,59.9,60.9)', midnight.replace(hour=2)),
+            ('TIME(1,-0.5,0)', midnight.replace(minute=59)),
+            ('IFERROR(TIME({1,-1,32768},0,0),99)', [[midnight.replace(hour=1), 99, 99]]),
+            ('TIME(0,0,{0,-0.5})', [[midnight, error.NUM]]),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
+    def test_invalid_date_values_and_components_stay_in_their_cells(self):
+        p = Parser()
+        for expression, expected in (
+            ('YEAR({45292,"99999999999-01-01",COMPLEX(1,2)})', [[2024, error.VALUE, error.VALUE]]),
+            ('IFERROR(YEAR({45292,"99999999999-01-01",COMPLEX(1,2)}),99)', [[2024, 99, 99]]),
+            ('IFERROR(EDATE(45292,{1,COMPLEX(1,2)}),99)', [[datetime.datetime(2024, 2, 1), 99]]),
+            ('DATE(2024,1,{1,COMPLEX(1,2)})', [[datetime.datetime(2024, 1, 1), error.VALUE]]),
+            ('TIME(0,0,{0,COMPLEX(1,2)})', [[datetime.datetime(1899, 12, 31), error.VALUE]]),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
     def test_three_argument_date_functions_broadcast_all_arguments(self):
         p = Parser()
         p.set_function('MONTHS', lambda: (1, 2))

@@ -382,7 +382,7 @@ def parse_date(date):
     date = to_number(date)
     if isinstance(date, error.XLError):
         return date
-    if isinstance(date, number_types):
+    if isinstance(date, (int, float)):
         if date < 0:
             return error.NUM
         if date < 1:
@@ -397,7 +397,7 @@ def parse_date(date):
     if isinstance(date, string_types):
         try:
             return to_date(date)
-        except ValueError:
+        except (ValueError, OverflowError):
             pass
     return error.VALUE
 

@@ -8,19 +8,39 @@ from . import error
 from . import utils
 import datetime
 import calendar
+import math
 from ..helper.number import to_number
+
+
+def parse_date_components(*values):
+    components = []
+    for value in values:
+        number = utils.parse_number(value)
+        if isinstance(number, error.XLError):
+            return number
+        if isinstance(number, complex):
+            return error.VALUE
+        components.append(math.floor(number))
+    return components
 
 
 @utils.propagate_errors()
 def make_date(year, month, day):
-    year = utils.parse_number(year)
-    month = utils.parse_number(month)
-    day = utils.parse_number(day)
-    if utils.any_is_error((year, month, day)):
-        return error.VALUE
+    components = parse_date_components(year, month, day)
+    if isinstance(components, error.XLError):
+        return components
+    year, month, day = components
+    if not 0 <= year <= 9999:
+        return error.NUM
     if year < 1900:
         year += 1900
-    return datetime.datetime(year, month, day)
+    year_offset, month_index = divmod(month - 1, 12)
+    year += year_offset
+    if not 1900 <= year <= 9999:
+        return error.NUM
+    first = datetime.datetime(year, month_index + 1, 1)
+    # Apply the day offset in serial days, including Excel's 1900 leap-year gap.
+    return utils.parse_date(int(utils.serialize_date(first)) + day - 1)
 
 
 @dispatcher.register_for('DATE')
@@ -30,12 +50,16 @@ def DATE(year, month, day):
 
 @utils.propagate_errors()
 def make_time(hour, minute, second):
-    hour = utils.parse_number(hour)
-    minute = utils.parse_number(minute)
-    second = utils.parse_number(second)
-    if utils.any_is_error((hour, minute, second)):
-        return error.VALUE
-    return utils.date_1900.replace(hour=hour, minute=minute, second=second)
+    components = parse_date_components(hour, minute, second)
+    if isinstance(components, error.XLError):
+        return components
+    if any(not -32768 <= component <= 32767 for component in components):
+        return error.NUM
+    hour, minute, second = components
+    seconds = (hour * 60 + minute) * 60 + second
+    if seconds < 0:
+        return error.NUM
+    return utils.date_1900 + datetime.timedelta(seconds=seconds % 86400)
 
 
 @dispatcher.register_for('TIME')
@@ -202,6 +226,8 @@ def shift_months(start_date, month):
     month = utils.parse_number(0 if month is None else month)
     if isinstance(month, error.XLError):
         return month
+    if isinstance(month, complex):
+        return error.VALUE
     month = int(month)
     if zero_day:
         if month < 0:
