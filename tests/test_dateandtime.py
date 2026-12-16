@@ -799,6 +799,17 @@ class TestDateAndTime(unittest.TestCase):
         self.assertEqual(ret['error'], None)
 
 
+    def test_weekday_supports_all_start_days(self):
+        p = Parser()
+        self.assertEqual(p.parse('WEEKDAY(45292,{1,2,3,11,12,13,14,15,16,17})'),
+                         {'result': [[2, 1, 0, 1, 7, 6, 5, 4, 3, 2]], 'error': None})
+        # January 1–7, 2024 is Monday–Sunday, matching return types 11–17.
+        self.assertEqual(p.parse('WEEKDAY({45292;45293;45294;45295;45296;45297;45298},'
+                                 '{11;12;13;14;15;16;17})'),
+                         {'result': [[1]] * 7, 'error': None})
+        self.assertEqual(p.parse('IFERROR(WEEKDAY(45292,{11,10,12,18}),99)'),
+                         {'result': [[1, 99, 7, 99]], 'error': None})
+
     def test_weekday(self):
         p = Parser(debug=True)
         # Day of the week, with numbers 1 (Sunday) through 7 (Saturday) (5)

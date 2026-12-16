@@ -1,5 +1,9 @@
 # hotxlfp changelog
 
+## Unreleased
+
+* Support `WEEKDAY` return types `11`–`17`, which start the week on Monday through Sunday respectively.
+
 ## 1.1.2
 
 * Add `SMALL` to return the kth smallest numeric value in an array or range.

@@ -236,14 +236,13 @@ def WEEKDAY(date, return_type=1):
         return date
     weekday = date.weekday()
     if return_type == 3:
-        # Day of the week, with numbers 0 (Monday) through 6 (Sunday) (3)
-        return weekday
-    if return_type == 2:
-        # Day of the week, with numbers 1 (Monday) through 7 (Sunday) (4)
-        return weekday + 1
+        return weekday  # Monday is already zero in Python.
     if return_type == 1:
-        # # Day of the week, with numbers 1 (Sunday) through 7 (Saturday)
-        if weekday == 6:
-            return 1
-        return weekday + 2
-    return error.NUM
+        start_day = 6  # Sunday
+    elif return_type == 2:
+        start_day = 0  # Monday
+    elif isinstance(return_type, (int, float)) and return_type in range(11, 18):
+        start_day = int(return_type) - 11  # 11 starts on Monday, 17 on Sunday.
+    else:
+        return error.NUM
+    return (weekday - start_day) % 7 + 1
