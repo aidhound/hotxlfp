@@ -629,6 +629,40 @@ class TestDateAndTime(unittest.TestCase):
                     self.assertEqual(p.parse(expression),
                                      {'result': expected, 'error': None})
 
+    def test_edate_broadcasts_dates_and_month_offsets(self):
+        p = Parser()
+        p.set_function('DATES', lambda: (datetime.date(2024, 1, 31),
+                                        datetime.datetime(2024, 3, 31, 12)))
+        jan = datetime.datetime(2024, 1, 31)
+        feb = datetime.datetime(2024, 2, 29)
+        mar = datetime.datetime(2024, 3, 31)
+        apr = datetime.datetime(2024, 4, 30)
+        for expression, expected in (
+            ('EDATE("2024-01-31",{0;1})', [[jan], [feb]]),
+            ('EDATE(DATES(),1)', (feb, apr)),
+            ('EDATE(DATES(),{0,1})', ([jan, feb], [mar, apr])),
+            ('EDATE(DATES(),{0;1;2})', ([jan], [apr], [error.NOT_AVAILABLE])),
+            ('EDATE("2024-01-31",{1})', [[feb]]),
+            ('IFNA(EDATE("2024-01-31",{1,#N/A,"bad"}),99)', [[feb, 99, error.VALUE]]),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
+    def test_weekday_broadcasts_dates_and_return_types(self):
+        p = Parser()
+        p.set_function('DATES', lambda: [45292, 45293, 45294])
+        for expression, expected in (
+            ('WEEKDAY(DATES())', [2, 3, 4]),
+            ('WEEKDAY(45292,{1;2})', [[2], [1]]),
+            ('WEEKDAY({45292;45293},{1,2,3})', [[2, 1, 0], [3, 2, 1]]),
+            ('WEEKDAY(DATES(),{1;2})', [[2], [2], [error.NOT_AVAILABLE]]),
+            ('WEEKDAY({45292})', [[2]]),
+            ('IFNA(WEEKDAY(45292,{1,#N/A,0}),99)', [[2, 99, error.NUM]]),
+            ('IFERROR(WEEKDAY({45292,-1},2),99)', [[1, 99]]),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
     def test_edate(self):
         p = Parser(debug=True)
         ret = p.parse('EDATE(DATE(2019,10,6), -1437)')

@@ -115,14 +115,6 @@ def days_between(end_date, start_date):
 
 @dispatcher.register_for('DAYS')
 def DAYS(end_date, start_date):
-    # Give scalar operands a singleton shape for the shared array mapper.
-    if isinstance(end_date, (list, tuple)):
-        if not isinstance(start_date, (list, tuple)):
-            start_date = (start_date,)
-    elif isinstance(start_date, (list, tuple)):
-        end_date = type(start_date)((end_date,))
-    else:
-        return days_between(end_date, start_date)
     return utils.map_arrays(days_between, end_date, start_date)
 
 
@@ -188,9 +180,8 @@ def DATEDIF(start_date, end_date, unit):
     return error.NUM
 
 
-@dispatcher.register_for('EDATE')
 @utils.propagate_errors()
-def EDATE(start_date, month):
+def shift_months(start_date, month):
     if isinstance(start_date, bool) or isinstance(month, bool):
         return error.VALUE
     start_date = utils.parse_date(0 if start_date is None else start_date)
@@ -221,9 +212,13 @@ def EDATE(start_date, month):
     return datetime.datetime(year, month, day)
 
 
-@dispatcher.register_for('WEEKDAY')
+@dispatcher.register_for('EDATE')
+def EDATE(start_date, month):
+    return utils.map_arrays(shift_months, start_date, month)
+
+
 @utils.propagate_errors()
-def WEEKDAY(date, return_type=1):
+def weekday_number(date, return_type):
     date = utils.parse_date(date)
     if isinstance(date, error.XLError):
         return date
@@ -240,3 +235,8 @@ def WEEKDAY(date, return_type=1):
             return 1
         return weekday + 2
     return error.NUM
+
+
+@dispatcher.register_for('WEEKDAY')
+def WEEKDAY(date, return_type=1):
+    return utils.map_arrays(weekday_number, date, return_type)

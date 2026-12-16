@@ -115,11 +115,19 @@ def array_value(value, shape, row, column):
 
 
 def map_arrays(function, left, right):
-    """Map a function over corresponding cells of two broadcast arrays.
+    """Apply a function to two scalars or to broadcast array cells.
 
-    Flat vectors are columns. Singleton dimensions repeat; unmatched cells
-    supply #N/A to the function, which decides how to handle error values.
+    Scalars and singleton dimensions repeat. Flat vectors are columns.
+    Unmatched cells supply #N/A to the function, which decides how to handle it.
     """
+    if isinstance(left, (list, tuple)):
+        if not isinstance(right, (list, tuple)):
+            right = (right,)
+    elif isinstance(right, (list, tuple)):
+        left = type(right)((left,))
+    else:
+        return function(left, right)
+
     left_shape = array_shape(left)
     if isinstance(left_shape, error.XLError):
         return left_shape
