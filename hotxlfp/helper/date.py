@@ -69,6 +69,9 @@ def serialize_date(date):
         return date
     if not isinstance(date, datetime.datetime):
         return error.VALUE
+    # Keep the clock time as written; converting to UTC could change the date.
+    if date.tzinfo is not None:
+        date = date.replace(tzinfo=None)
     days = (date - date_1900).total_seconds() / 86400
     # For Lotus 1-2-3 compatibility, Excel treats 1900 as a leap year.
     # Reserve serial 60 for the fictitious February 29, which datetime cannot represent.

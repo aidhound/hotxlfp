@@ -199,6 +199,26 @@ class TestDateAndTime(unittest.TestCase):
             with self.subTest(expression=expression):
                 self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
 
+    def test_days_uses_the_local_calendar_date_of_timezone_timestamps(self):
+        p = Parser()
+        west = datetime.timezone(datetime.timedelta(hours=-5))
+        aware_date = datetime.datetime(2024, 1, 6, 21, tzinfo=west)
+        p.set_function('ENDS', lambda: [datetime.date(2024, 1, 3), aware_date])
+        self.assertEqual(utils.serialize_date(aware_date), 45297.875)
+        for expression, expected in (
+            ('DAYS("2024-01-06T21:00:00-05:00","2024-01-01")',
+             {'result': 5, 'error': None}),
+            ('DAYS("2024-01-06","2024-01-01T01:00:00+05:00")',
+             {'result': 5, 'error': None}),
+            ('IFERROR(DAYS("2024-01-06","2024-01-01T00:00:00Z"),99)',
+             {'result': 5, 'error': None}),
+            ('DAYS(ENDS(),"2024-01-01")', {'result': [2, 5], 'error': None}),
+            ('IFERROR(DAYS({"2024-01-06T21:00:00-05:00","bad"},"2024-01-01"),99)',
+             {'result': [[5, 99]], 'error': None}),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), expected)
+
     def test_edate_zero_day_inputs_shift_to_month_ends(self):
         p = Parser()
         p.set_function('BLANK', lambda: None)
