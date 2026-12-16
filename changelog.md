@@ -1,5 +1,9 @@
 # hotxlfp changelog
 
+## Unreleased
+
+* Match Excel's `TIMEVALUE` rounding to the nearest millisecond, wrapping to zero at midnight.
+
 ## 1.1.4
 
 * Add `FLATTEN` to expand nested arrays into a grid, with configurable padding and nesting depth. Array literals can now hold other arrays as cells.

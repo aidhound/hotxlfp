@@ -343,6 +343,19 @@ class TestDateAndTime(unittest.TestCase):
             with self.subTest(expression=expression):
                 self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
 
+    def test_timevalue_rounds_to_milliseconds_and_wraps_at_midnight(self):
+        p = Parser()
+        for expression, expected in (
+            ('TIMEVALUE("00:00:00.0004")', 0),
+            ('TIMEVALUE("00:00:00.0005")', 1 / 86_400_000),
+            ('TIMEVALUE("12:34:56.123456")', 45_296_123 / 86_400_000),
+            ('TIMEVALUE("23:59:59.9994")', 86_399_999 / 86_400_000),
+            ('TIMEVALUE("23:59:59.9995")', 0),
+            ('TIMEVALUE({"23:59:59.9995",0.5})', [[0, 0.5]]),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
     def test_date_conversion_preserves_nonfinite_numeric_errors(self):
         p = Parser()
         for value in (float('nan'), float('inf'), 'NaN', '1e309'):

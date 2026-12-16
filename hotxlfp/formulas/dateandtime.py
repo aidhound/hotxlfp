@@ -66,8 +66,13 @@ def DATEVALUE(date):
 
 @dispatcher.register_for('TIMEVALUE')
 def TIMEVALUE(time):
-    return map_date(time, lambda value: serialize_date(
-        datetime.datetime.combine(date_1900, value.time())))
+    def time_fraction(value):
+        seconds = (value.hour * 60 + value.minute) * 60 + value.second
+        # Round half a millisecond up, and wrap to zero if we reach midnight.
+        milliseconds = seconds * 1000 + (value.microsecond + 500) // 1000
+        return (milliseconds % 86_400_000) / 86_400_000
+
+    return map_date(time, time_fraction)
 
 
 def date_part(value, part):
