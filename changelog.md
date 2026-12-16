@@ -1,6 +1,6 @@
 # hotxlfp changelog
 
-## Unreleased
+## 1.1.3
 
 * Support `WEEKDAY` return types `11`–`17`, which start the week on Monday through Sunday respectively.
 * Add `EOMONTH` support.
