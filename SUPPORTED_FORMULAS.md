@@ -1,4 +1,4 @@
-# Supported Formulas - 163
+# Supported Formulas - 165
 
 * ABS
 * ACOS
@@ -60,6 +60,7 @@
 * HARMEAN
 * HEX2DEC
 * HOUR
+* HSTACK
 * IF
 * IFERROR
 * IFNA
@@ -160,6 +161,7 @@
 * VAR.S
 * VARA
 * VARP
+* VSTACK
 * WEEKDAY
 * XOR
 * YEAR

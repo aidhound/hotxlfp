@@ -80,11 +80,11 @@ def scan_array(array, ignore=0, scan_by_column=False):
             and not (ignore & 2 and isinstance(value, error.XLError)))
 
 
-def array_shape(array):
+def array_shape(array, *, allow_nested=False):
     """Return a two-dimensional shape, or an Excel error for an invalid array.
 
-    Flat lists/tuples are columns. Nested arrays must be rectangular and have
-    no more than two dimensions.
+    Flat lists/tuples are columns. Rows must be rectangular. With allow_nested,
+    array-valued cells count as single cells in the outer shape.
     """
     if isinstance(array, error.XLError):
         return array
@@ -97,7 +97,9 @@ def array_shape(array):
 
     columns = len(array[0])
     for row in array:
-        if len(row) != columns or any(isinstance(item, (list, tuple)) for item in row):
+        if len(row) != columns:
+            return error.VALUE
+        if not allow_nested and any(isinstance(item, (list, tuple)) for item in row):
             return error.VALUE
     return len(array), columns
 

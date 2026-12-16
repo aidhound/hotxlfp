@@ -85,6 +85,68 @@ def TOROW(array, ignore=0, scan_by_column=False):
     return reshape_array(array, ignore, scan_by_column, as_column=False)
 
 
+def stack_arrays(arrays, *, horizontal):
+    """Append grids without broadcasting; pad only the missing cells."""
+    if not arrays:
+        return error.VALUE
+
+    blocks = []
+    for array in arrays:
+        if not isinstance(array, (list, tuple)):
+            array = [[array]]
+        shape = utils.array_shape(array, allow_nested=True)
+        if isinstance(shape, error.XLError):
+            return shape
+        height, width = shape
+        if not height or not width:
+            return error.CALC
+        if not isinstance(array[0], (list, tuple)):
+            array = [(value,) for value in array]
+        blocks.append((array, height, width))
+
+    if horizontal:
+        rows = max(height for _, height, _ in blocks)
+        columns = sum(width for _, _, width in blocks)
+    else:
+        rows = sum(height for _, height, _ in blocks)
+        columns = max(width for _, _, width in blocks)
+    if rows > 1048576 or columns > 16384:
+        return error.NUM
+
+    if horizontal:
+        result = []
+        for index in range(rows):
+            row = []
+            for block, height, width in blocks:
+                if index < height:
+                    row.extend(0 if value is None else value for value in block[index])
+                else:
+                    row.extend([error.NOT_AVAILABLE] * width)
+            result.append(row)
+        return result
+
+    result = []
+    for block, _, width in blocks:
+        padding = [error.NOT_AVAILABLE] * (columns - width)
+        for row in block:
+            result.append([0 if value is None else value for value in row] + padding)
+    return result
+
+
+@dispatcher.register_for('VSTACK')
+@utils.propagate_errors()
+def VSTACK(*arrays):
+    """Append arrays vertically."""
+    return stack_arrays(arrays, horizontal=False)
+
+
+@dispatcher.register_for('HSTACK')
+@utils.propagate_errors()
+def HSTACK(*arrays):
+    """Append arrays horizontally."""
+    return stack_arrays(arrays, horizontal=True)
+
+
 @dispatcher.register_for('UNIQUE')
 @utils.propagate_errors()
 def UNIQUE(array, by_col=False, exactly_once=False):

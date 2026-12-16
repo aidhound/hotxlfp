@@ -42,6 +42,39 @@ class TestLookupAndReference(unittest.TestCase):
             with self.subTest(expression=expression):
                 self.assertEqual(p.parse(expression), expected)
 
+    def test_stack_appends_arrays_without_repeating_short_inputs(self):
+        p = Parser()
+        p.set_function('COLUMN', lambda: (1, 2))
+        p.on('callRangeValue', lambda start, end, set_value: set_value([[7], [None], ['']]))
+        na = error.NOT_AVAILABLE
+        for expression, expected in (
+            ('VSTACK({1,2},{3;4})', [[1, 2], [3, na], [4, na]]),
+            ('HSTACK(COLUMN(),{3,4})', [[1, 3, 4], [2, na, na]]),
+            ('VSTACK(A1:A3,8,9)', [[7], [0], [''], [8], [9]]),
+            ('HSTACK(A1:A3,8,9)', [[7, 8, 9], [0, na, na], ['', na, na]]),
+            ('VSTACK(COLUMN())', [[1], [2]]), ('HSTACK(5)', [[5]]),
+            ('FLATTEN(VSTACK({{1,2}},{{3,4}}))', [[1, 2], [3, 4]]),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
+    def test_stack_distinguishes_input_errors_from_cell_errors(self):
+        p = Parser()
+        p.set_function('EMPTY', lambda: [])
+        p.set_function('RAGGED', lambda: [[1, 2], [3]])
+        for expression, expected in (
+            ('VSTACK({1,2},#N/A)', {'result': None, 'error': '#N/A'}),
+            ('HSTACK({1;2},#DIV/0!)', {'result': None, 'error': '#DIV/0!'}),
+            ('HSTACK({1;2},{#DIV/0!;7})', {'result': [[1, error.DIV_ZERO], [2, 7]], 'error': None}),
+            ('IFNA(VSTACK({1,2},{3}),99)', {'result': [[1, 2], [3, 99]], 'error': None}),
+            ('IFERROR(HSTACK({1;2},{3,4}),99)', {'result': [[1, 3, 4], [2, 99, 99]], 'error': None}),
+            ('VSTACK(RAGGED(),1)', {'result': None, 'error': '#VALUE!'}),
+            ('HSTACK(EMPTY(),1)', {'result': None, 'error': '#CALC!'}),
+            ('VSTACK()', {'result': None, 'error': '#VALUE!'}),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), expected)
+
     def test_scan_array_reads_values_lazily(self):
         data = [[1, None], [2, error.NOT_AVAILABLE]]
         values = utils.scan_array(data, ignore=3)

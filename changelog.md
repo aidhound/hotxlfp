@@ -3,6 +3,7 @@
 ## Unreleased
 
 * Add `FLATTEN` to expand nested arrays into a grid, with configurable padding and nesting depth. Array literals can now hold other arrays as cells.
+* Add `VSTACK` and `HSTACK` to append arrays vertically or horizontally, padding missing cells with `#N/A`.
 
 ## 1.1.3
 
