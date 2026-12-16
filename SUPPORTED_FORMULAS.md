@@ -1,4 +1,4 @@
-# Supported Formulas - 161
+# Supported Formulas - 162
 
 * ABS
 * ACOS
@@ -45,6 +45,7 @@
 * DEGREES
 * DELTA
 * EDATE
+* EOMONTH
 * ERROR.TYPE
 * EVEN
 * EXP
@@ -163,7 +164,7 @@
 * YEAR
 
 
-# Not Yet Supported Formulas - 329
+# Not Yet Supported Formulas - 328
 
 * ACCRINT
 * ACCRINTM
@@ -263,7 +264,6 @@
 * DVARP
 * EFFECT
 * ENCODEURL
-* EOMONTH
 * ERF
 * ERF.PRECISE
 * ERFC

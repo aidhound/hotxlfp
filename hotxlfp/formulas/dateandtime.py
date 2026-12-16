@@ -191,10 +191,7 @@ def DATEDIF(start_date, end_date, unit):
     return error.NUM
 
 
-@dispatcher.register_for('EDATE')
-@utils.elementwise
-@utils.propagate_errors()
-def EDATE(start_date, month):
+def shift_months(start_date, month, *, end_of_month=False):
     if isinstance(start_date, bool) or isinstance(month, bool):
         return error.VALUE
     start_date = parse_date(0 if start_date is None else start_date)
@@ -210,21 +207,35 @@ def EDATE(start_date, month):
     if zero_day:
         if month < 0:
             return error.NUM
-        if month == 0:
+        if end_of_month:
+            # Serial zero belongs to January for EOMONTH, even though its
+            # Python placeholder is in December.
+            month += 1
+        elif month == 0:
             return date_1900
-    year = start_date.year + (month // 12)
-    month = start_date.month + (month % 12)
-    if month > 12:
-        month -= 12
-        year += 1
-    elif month < 1:
-        month += 12
-        year -= 1
+    year_offset, month_index = divmod(start_date.month - 1 + month, 12)
+    year = start_date.year + year_offset
     if year > 9999 or year < 1900:
         return error.NUM
+    month = month_index + 1
     last_day = calendar.monthrange(year, month)[1]
-    day = min(start_date.day, last_day)
+    day = last_day if end_of_month else min(start_date.day, last_day)
     return datetime.datetime(year, month, day)
+
+
+@dispatcher.register_for('EDATE')
+@utils.elementwise
+@utils.propagate_errors()
+def EDATE(start_date, month):
+    return shift_months(start_date, month)
+
+
+@dispatcher.register_for('EOMONTH')
+@utils.elementwise
+@utils.propagate_errors()
+def EOMONTH(start_date, months):
+    """Return the last day of the month at the given offset."""
+    return shift_months(start_date, months, end_of_month=True)
 
 
 @dispatcher.register_for('WEEKDAY')

@@ -799,6 +799,40 @@ class TestDateAndTime(unittest.TestCase):
         self.assertEqual(ret['error'], None)
 
 
+    def test_eomonth_returns_the_last_day_of_the_shifted_month(self):
+        p = Parser()
+        p.set_function('STAMP', lambda: datetime.datetime(2025, 1, 15, 18))
+        for expression, expected in (
+            ('EOMONTH("2024-01-15",1)', datetime.datetime(2024, 2, 29)),
+            ('EOMONTH(STAMP(),"1.9")', datetime.datetime(2025, 2, 28)),
+            ('EOMONTH("45292",-1.9)', datetime.datetime(2023, 12, 31)),
+            ('EOMONTH(0.5,0)', datetime.datetime(1900, 1, 31)),
+            ('EOMONTH(0,1)', datetime.datetime(1900, 2, 28)),
+            ('EOMONTH(2958465.5,0)', datetime.datetime(9999, 12, 31)),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
+    def test_eomonth_broadcasts_and_preserves_cell_errors(self):
+        p = Parser()
+        jan = datetime.datetime(2024, 1, 31)
+        feb = datetime.datetime(2024, 2, 29)
+        mar = datetime.datetime(2024, 3, 31)
+        for expression, expected in (
+            ('EOMONTH({45292;45323},{0,1})', {'result': [[jan, feb], [feb, mar]], 'error': None}),
+            ('EOMONTH(45292,{1})', {'result': [[feb]], 'error': None}),
+            ('IFNA(EOMONTH({45292;45323;45352},{1;#N/A}),99)',
+             {'result': [[feb], [99], [99]], 'error': None}),
+            ('IFERROR(EOMONTH(45292,{1,TRUE(),"bad"}),99)',
+             {'result': [[feb, 99, 99]], 'error': None}),
+            ('EOMONTH(0,-1)', {'result': None, 'error': '#NUM!'}),
+            ('EOMONTH(2958465,1)', {'result': None, 'error': '#NUM!'}),
+            ('EOMONTH(TRUE(),0)', {'result': None, 'error': '#VALUE!'}),
+            ('EOMONTH(#DIV/0!,#N/A)', {'result': None, 'error': '#DIV/0!'}),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), expected)
+
     def test_weekday_supports_all_start_days(self):
         p = Parser()
         self.assertEqual(p.parse('WEEKDAY(45292,{1,2,3,11,12,13,14,15,16,17})'),
