@@ -11,6 +11,68 @@ from .._compat import number_types, string_types
 from ..helper.number import to_number, validate_number
 
 
+def expand_nested_grid(array, pad_value, remaining_levels):
+    """Lay out each nested cell as a block; None means no depth limit."""
+    if not isinstance(array, (list, tuple)):
+        return [[array]]
+
+    # Each outer row needs room for its tallest block, and each outer column
+    # needs room for its widest block, so neighboring blocks stay lined up.
+    blocks, heights, widths = [], [], []
+    next_levels = None if remaining_levels is None else remaining_levels - 1
+    for row in array:
+        cells = row if isinstance(row, (list, tuple)) else (row,)
+        block_row = []
+        for column, cell in enumerate(cells):
+            if remaining_levels != 0 and isinstance(cell, (list, tuple)):
+                block = expand_nested_grid(cell, pad_value, next_levels)
+                if isinstance(block, error.XLError):
+                    return block
+            else:
+                block = [[cell]]
+            width = len(block[0]) if block else 0
+            if column == len(widths):
+                widths.append(width)
+            else:
+                widths[column] = max(widths[column], width)
+            block_row.append(block)
+        blocks.append(block_row)
+        heights.append(max(map(len, block_row), default=0))
+
+    if sum(heights) > 1048576 or sum(widths) > 16384:
+        return error.NUM
+    result = []
+    for block_row, height in zip(blocks, heights):
+        for row in range(height):
+            output_row = []
+            for column, width in enumerate(widths):
+                block = block_row[column] if column < len(block_row) else ()
+                values = block[row] if row < len(block) else ()
+                output_row.extend(values)
+                output_row.extend([pad_value] * (width - len(values)))
+            result.append(output_row)
+    return result
+
+
+@dispatcher.register_for('FLATTEN')
+def FLATTEN(array, pad_value=None, levels=None):
+    """Expand nested cells into a grid, filling gaps with pad_value."""
+    if isinstance(array, error.XLError):
+        return array
+    depth = utils.parse_integer(1 if levels is None else levels)
+    if isinstance(depth, error.XLError):
+        return depth
+    if isinstance(pad_value, (list, tuple)):
+        return error.VALUE
+    if pad_value is None:
+        pad_value = error.NOT_AVAILABLE
+    remaining_levels = None if depth == 0 else depth
+    result = expand_nested_grid(array, pad_value, remaining_levels)
+    if isinstance(result, error.XLError):
+        return result
+    return result if result and result[0] else error.CALC
+
+
 @dispatcher.register_for('TOCOL')
 @utils.propagate_errors()
 def TOCOL(array, ignore=0, scan_by_column=False):

@@ -1,4 +1,4 @@
-# Supported Formulas - 162
+# Supported Formulas - 163
 
 * ABS
 * ACOS
@@ -52,6 +52,7 @@
 * FACT
 * FACTDOUBLE
 * FALSE
+* FLATTEN
 * FLOOR
 * FLOOR.MATH
 * FLOOR.PRECISE

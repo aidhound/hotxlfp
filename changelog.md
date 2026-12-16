@@ -1,5 +1,9 @@
 # hotxlfp changelog
 
+## Unreleased
+
+* Add `FLATTEN` to expand nested arrays into a grid, with configurable padding and nesting depth. Array literals can now hold other arrays as cells.
+
 ## 1.1.3
 
 * Support `WEEKDAY` return types `11`–`17`, which start the week on Monday through Sunday respectively.

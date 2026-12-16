@@ -44,7 +44,7 @@ class TestArrays(unittest.TestCase):
     def test_invalid_array_layouts_abort_parsing(self):
         parser = Parser()
         for expression in ('{}', '{ \n }', r'{1\2;3}', '{1,2;3}',
-                           '{1;2,3}', '{1,2;}', '{{1,2}}', 'IFERROR({1,2;3},99)'):
+                           '{1;2,3}', '{1,2;}', '{{1;2,3}}', 'IFERROR({1,2;3},99)'):
             with self.subTest(expression=expression):
                 self.assertEqual(parser.parse(expression), {'result': None, 'error': '#ERROR!'})
 
@@ -54,6 +54,11 @@ class TestArrays(unittest.TestCase):
                          {'result': [[3, 7], [5, 3]], 'error': None})
         self.assertEqual(parser.parse(r'{"a,b","c;d","e\f"}'),
                          {'result': [['a,b', 'c;d', r'e\f']], 'error': None})
+
+    def test_array_literals_can_hold_arrays_in_cells(self):
+        parser = Parser()
+        self.assertEqual(parser.parse('{{1,2};{3}}'),
+                         {'result': [[[[1, 2]]], [[[3]]]], 'error': None})
 
     def test_custom_functions_are_supported_inside_array_literals(self):
         parser = Parser()

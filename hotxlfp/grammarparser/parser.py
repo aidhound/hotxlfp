@@ -150,7 +150,8 @@ class FormulaParser(Parser):
         # Distinguish an empty literal from an explicit blank such as {NULL}.
         if p[2] == [[utils.DEFAULT]]:
             self.throw_error(error.ERROR)
-        if isinstance(utils.array_shape(p[2]), error.XLError):
+        # A cell can hold another array; only the outer rows must line up.
+        if any(len(row) != len(p[2][0]) for row in p[2]):
             self.throw_error(error.ERROR)
         p[0] = [[None if cell is utils.DEFAULT else cell for cell in row] for row in p[2]]
 

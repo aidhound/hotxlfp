@@ -9,6 +9,39 @@ from hotxlfp.formulas import error, utils
 
 class TestLookupAndReference(unittest.TestCase):
 
+    def test_flatten_expands_nested_cells_into_a_padded_grid(self):
+        p = Parser()
+        p.set_function('DATA', lambda: ((1, 2), (3, 4)))
+        na = error.NOT_AVAILABLE
+        for expression, expected in (
+            ('FLATTEN({1,2;3,4})', [[1, 2], [3, 4]]),
+            ('FLATTEN({{1,2,3};{4,5}})', [[1, 2, 3], [4, 5, na]]),
+            ('FLATTEN({{1,2,3};{4,5}},0)', [[1, 2, 3], [4, 5, 0]]),
+            ('FLATTEN({{1,2;3,4},5;6,{7;8}},0)',
+             [[1, 2, 5], [3, 4, 0], [6, 0, 7], [0, 0, 8]]),
+            ('FLATTEN({DATA();{5}},"")', [[1, 2], [3, 4], [5, '']]),
+            ('FLATTEN({{1,NULL,#N/A};{2}},0)', [[1, None, na], [2, 0, 0]]),
+            ('IFNA(FLATTEN({{1,2};{3}}),99)', [[1, 2], [3, 99]]),
+            ('FLATTEN({{1,2};{3}},#DIV/0!)', [[1, 2], [3, error.DIV_ZERO]]),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
+    def test_flatten_respects_levels_and_validates_options(self):
+        p = Parser().set_function('EMPTY', lambda: [])
+        for expression, expected in (
+            ('FLATTEN({{{1,2},3}})', {'result': [[[[1, 2]], 3]], 'error': None}),
+            ('FLATTEN({{{1,2},3}},,0)', {'result': [[1, 2, 3]], 'error': None}),
+            ('FLATTEN({{{1,2},3}},,9)', {'result': [[1, 2, 3]], 'error': None}),
+            ('FLATTEN(7)', {'result': [[7]], 'error': None}),
+            ('FLATTEN(EMPTY())', {'result': None, 'error': '#CALC!'}),
+            ('FLATTEN({1},,-1)', {'result': None, 'error': '#VALUE!'}),
+            ('FLATTEN({1},,{1,2})', {'result': None, 'error': '#VALUE!'}),
+            ('FLATTEN({1},,#DIV/0!)', {'result': None, 'error': '#DIV/0!'}),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), expected)
+
     def test_scan_array_reads_values_lazily(self):
         data = [[1, None], [2, error.NOT_AVAILABLE]]
         values = utils.scan_array(data, ignore=3)
