@@ -333,6 +333,14 @@ def evaluate_arithmetic(op, lval, rval):
     lval, ltype = value_and_type(lval)
     if isinstance(lval, error.XLError):
         return lval
+    if (op == '-' and ltype is datetime.datetime and lval.date() == date_1900.date()
+            and isinstance(rval, string_types)):
+        clock = parse_clock_fraction(rval)
+        if clock is not None:
+            # TIME uses the serial-zero date as a placeholder. Subtracting a
+            # clock from it produces a duration, not a calendar date.
+            lval, ltype = serialize_date(lval), number_types
+            rval = clock
     rval, rtype = value_and_type(rval)
     if isinstance(rval, error.XLError):
         return rval

@@ -38,6 +38,20 @@ class TestOperators(unittest.TestCase):
                 self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
         self.assertEqual(p.parse('"00:05 PM"+1'), {'result': None, 'error': '#VALUE!'})
 
+    def test_subtracting_clock_text_from_time_returns_a_numeric_duration(self):
+        p = Parser()
+        for expression, expected in (
+            ('ROUND((TIME(12,0,0)-"13:05")*1440,0)', -65),
+            ('ROUND((TIME(13,0,0)-"12:05")*1440,0)', 55),
+            ('TIME(12,0,0)-"12:00 PM"', 0),
+            ('IFERROR(TIME(12,0,0)-{"06:00";"25:00";"18:00";#N/A},99)',
+             [[0.25], [99], [-0.25], [99]]),
+            ('DATE(2024,1,2)-"12:00"', datetime.datetime(2024, 1, 1, 12)),
+            ('TIME(12,0,0)-"0.25"', datetime.datetime(1899, 12, 31, 6)),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
     def test_unary_plus_preserves_operand_values_and_types(self):
         p = Parser()
         for expression, expected in (
