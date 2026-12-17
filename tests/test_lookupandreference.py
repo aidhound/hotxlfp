@@ -487,6 +487,16 @@ class TestLookupAndReference(unittest.TestCase):
             with self.subTest(pattern=pattern):
                 self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
 
+    def test_match_exact_wildcards_honor_tilde_escapes(self):
+        p = Parser()
+        for expression, expected in (
+            ('MATCH("~?",{"Z";"?"},0)', 2),
+            ('MATCH("a~*b",{"a~xb";"a*b"},0)', 2),
+            ('MATCH("~~",{"~~";"~"},0)', 2),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
     def test_match_preserves_direct_error_arguments(self):
         p = Parser()
         for source_error in (error.DIV_ZERO, error.NOT_AVAILABLE, error.NUM):

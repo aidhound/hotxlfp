@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-import fnmatch
 import datetime
 import operator
 import re
@@ -322,7 +321,7 @@ def MATCH(lookup_value, lookup_array, match_type=1):
             lookup_value = lookup_number
 
         if isinstance(lookup_value, string_types):
-            pattern = re.compile(fnmatch.translate(lookup_value), re.IGNORECASE)
+            pattern = utils.compile_criteria_pattern(lookup_value)
             for index, value in enumerate(lookup_values, 1):
                 if isinstance(value, string_types) and pattern.match(value) is not None:
                     return index

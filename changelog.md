@@ -6,6 +6,7 @@
 * Use day fractions for bare clock text in arithmetic, including AM/PM times, instead of anchoring it to today's date.
 * Compare dates and datetimes by serial value in exact and approximate `MATCH` searches.
 * Skip incompatible values in approximate `MATCH` searches, returning `#N/A` when no candidate qualifies.
+* Honor Excel's tilde escapes in exact `MATCH` wildcard searches and treat brackets as literal characters.
 
 ## 1.1.4
 
