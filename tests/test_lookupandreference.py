@@ -611,6 +611,35 @@ class TestLookupAndReference(unittest.TestCase):
                     with self.subTest(values=values, expression=expression):
                         self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
 
+    def test_approximate_match_skips_incompatible_values(self):
+        p = Parser()
+        for expression, expected in (
+            ('MATCH(DATE(2024,7,2),{45474;"2024-07-02"},1)', 1),
+            ('MATCH(DATE(2024,7,2),{"2024-07-02";45476},-1)', 2),
+            ('MATCH(3,{1;"2";"4"},1)', 1),
+            ('MATCH("3",{1;"2";"4"},1)', 2),
+            ('MATCH(3,{"4";"2";5},-1)', 3),
+            ('MATCH("m",{2;"a";"z";TRUE},1)', 2),
+            ('MATCH("m",{TRUE;"z";"a";2},-1)', 2),
+            ('MATCH(TRUE(),{1;"a";FALSE},1)', 3),
+            ('MATCH(FALSE(),{TRUE;"z";5},-1)', 1),
+            ('MATCH(0,{-2;NULL;1},1)', 1),
+            ('MATCH(0,{2;NULL;-1},-1)', 1),
+            ('MATCH(3,{"3"},0)', 1),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
+        for expression in (
+            'MATCH(0,{FALSE;TRUE},1)',
+            'MATCH(3,{"2";"4"},1)',
+            'MATCH(3,{"4";"2"},-1)',
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': None, 'error': '#N/A'})
+                self.assertEqual(p.parse('IFNA(' + expression + ',99)'),
+                                 {'result': 99, 'error': None})
+
     def test_match_returns_na_when_skipping_errors_leaves_no_match(self):
         p = Parser()
         for vector, target, match_type in (

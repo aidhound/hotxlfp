@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import fnmatch
 import datetime
+import operator
 import re
 from bisect import bisect_left
 from itertools import islice
@@ -339,28 +340,33 @@ def MATCH(lookup_value, lookup_array, match_type=1):
                     return index
         return error.NOT_AVAILABLE
 
-    index = None
-    index_value = None
-    if match_type == 1:
-        for idx, value in enumerate(lookup_values, 1):
-            if isinstance(value, error.XLError):
-                continue
-            if value == lookup_value:
-                return idx
-            if value < lookup_value and (not index_value or value > index_value):
-                index = idx
-                index_value = value
+    boolean_lookup = isinstance(lookup_value, bool)
+    if boolean_lookup:
+        candidate_types = bool
+    elif isinstance(lookup_value, (int, float)):
+        candidate_types = (int, float)
+    elif isinstance(lookup_value, string_types):
+        candidate_types = string_types
     else:
-        for idx, value in enumerate(lookup_values, 1):
-            if isinstance(value, error.XLError):
-                continue
-            if value == lookup_value:
-                return idx
-            if value > lookup_value and (not index_value or value < index_value):
-                index = idx
-                index_value = value
+        return error.NOT_AVAILABLE
 
-    return index if index else error.NOT_AVAILABLE
+    if match_type == 1:
+        qualifies, improves = operator.lt, operator.gt
+    else:
+        qualifies, improves = operator.gt, operator.lt
+
+    best_index = None
+    best_value = None
+    for index, value in enumerate(lookup_values, 1):
+        # Approximate matches don't coerce text or treat Booleans as numbers.
+        if not isinstance(value, candidate_types) or isinstance(value, bool) != boolean_lookup:
+            continue
+        if value == lookup_value:
+            return index
+        if qualifies(value, lookup_value) and (best_index is None or improves(value, best_value)):
+            best_index, best_value = index, value
+
+    return best_index if best_index is not None else error.NOT_AVAILABLE
 
 
 def xlookup_key(value):

@@ -5,6 +5,7 @@
 * Match Excel's `TIMEVALUE` rounding to the nearest millisecond, wrapping to zero at midnight.
 * Use day fractions for bare clock text in arithmetic, including AM/PM times, instead of anchoring it to today's date.
 * Compare dates and datetimes by serial value in exact and approximate `MATCH` searches.
+* Skip incompatible values in approximate `MATCH` searches, returning `#N/A` when no candidate qualifies.
 
 ## 1.1.4
 
