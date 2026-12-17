@@ -650,6 +650,20 @@ class TestLookupAndReference(unittest.TestCase):
                 self.assertEqual(p.parse('IFNA(' + expression + ',99)'),
                                  {'result': 99, 'error': None})
 
+    def test_approximate_match_treats_blank_lookup_as_zero(self):
+        p = Parser().set_function('BLANK', lambda: None)
+        for expression, expected in (
+            ('MATCH(,{0;1},1)', 1),
+            ('MATCH(BLANK(),{NULL;0;1},1)', 2),
+            ('MATCH(BLANK(),{2;NULL;0;-1},-1)', 3),
+            ('MATCH(BLANK(),{-2;NULL;1})', 1),
+            ('MATCH(BLANK(),{2;NULL;-1},-1)', 1),
+            ('IFNA(MATCH(BLANK(),{NULL;1},1),99)', 99),
+            ('MATCH(BLANK(),{NULL;0},0)', 1),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
     def test_match_returns_na_when_skipping_errors_leaves_no_match(self):
         p = Parser()
         for vector, target, match_type in (

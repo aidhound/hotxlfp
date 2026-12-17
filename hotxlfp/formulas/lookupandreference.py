@@ -339,6 +339,8 @@ def MATCH(lookup_value, lookup_array, match_type=1):
                     return index
         return error.NOT_AVAILABLE
 
+    if lookup_value is None:
+        lookup_value = 0
     boolean_lookup = isinstance(lookup_value, bool)
     if boolean_lookup:
         candidate_types = bool

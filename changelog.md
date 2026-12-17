@@ -8,6 +8,7 @@
 * Skip incompatible values in approximate `MATCH` searches, returning `#N/A` when no candidate qualifies.
 * Honor Excel's tilde escapes in exact `MATCH` wildcard searches and treat brackets as literal characters.
 * Return a numeric duration when subtracting clock text from a `TIME` result.
+* Treat a blank lookup value as zero in approximate `MATCH` without matching blank cells.
 
 ## 1.1.4
 
