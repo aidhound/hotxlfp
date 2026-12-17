@@ -454,6 +454,31 @@ class TestLookupAndReference(unittest.TestCase):
         self.assertEqual(ret['result'], 3)
         self.assertEqual(ret['error'], None)
 
+    def test_match_compares_dates_and_serials_in_all_modes(self):
+        p = Parser()
+        p.set_function('DAYVAL', lambda: datetime.date(2024, 7, 2))
+        p.set_function('STAMP', lambda: datetime.datetime(
+            2024, 7, 2, 12, tzinfo=datetime.timezone(datetime.timedelta(hours=2))))
+        p.set_function('EPOCH', lambda: datetime.date(1899, 12, 31))
+        for expression, expected in (
+            ('MATCH(DATE(2024,7,2),{45475},0)', 1),
+            ('MATCH(45475,{45474;DAYVAL()},0)', 2),
+            ('MATCH(STAMP(),{45475;45475.5},0)', 2),
+            ('MATCH(45475.5,{DAYVAL();STAMP()},0)', 2),
+            ('MATCH(DATE(2024,7,2),{45474;45475;45476},1)', 2),
+            ('MATCH(DATE(2024,7,2),{45476;45475;45474},-1)', 2),
+            ('MATCH(DATE(2024,7,2),{45473;45474;45476},1)', 2),
+            ('MATCH(DATE(2024,7,2),{45477;45476;45474},-1)', 2),
+            ('MATCH(45475.75,{#N/A;DAYVAL();STAMP();45476},1)', 3),
+            ('MATCH(45475.25,{45476;STAMP();DAYVAL()},-1)', 2),
+            ('MATCH(-0.5,{EPOCH();-1},-1)', 1),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+
+        self.assertEqual(p.parse('MATCH(DATE(2024,7,2),{"2024-07-02"},0)'),
+                         {'result': None, 'error': '#N/A'})
+
     def test_match_text_patterns_ignore_case_and_preserve_path_separators(self):
         p = Parser()
         p.set_function('DATA', lambda: [r'files\a.txt', 'FILES/B.TXT'])

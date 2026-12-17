@@ -308,6 +308,13 @@ def MATCH(lookup_value, lookup_array, match_type=1):
     if any(isinstance(value, list) for value in lookup_array):
         return error.NOT_AVAILABLE
 
+    if isinstance(lookup_value, datetime.date):
+        lookup_value = utils.serialize_date(lookup_value)
+    lookup_values = (
+        utils.serialize_date(value) if isinstance(value, datetime.date) else value
+        for value in lookup_array
+    )
+
     if match_type == 0:
         lookup_number = to_number(lookup_value)
         if isinstance(lookup_number, number_types):
@@ -315,13 +322,13 @@ def MATCH(lookup_value, lookup_array, match_type=1):
 
         if isinstance(lookup_value, string_types):
             pattern = re.compile(fnmatch.translate(lookup_value), re.IGNORECASE)
-            for index, value in enumerate(lookup_array, 1):
+            for index, value in enumerate(lookup_values, 1):
                 if isinstance(value, string_types) and pattern.match(value) is not None:
                     return index
         else:
             numeric_lookup = isinstance(lookup_value, number_types)
             boolean_lookup = isinstance(lookup_value, bool)
-            for index, value in enumerate(lookup_array, 1):
+            for index, value in enumerate(lookup_values, 1):
                 if isinstance(value, error.XLError):
                     continue
                 if numeric_lookup:
@@ -335,7 +342,7 @@ def MATCH(lookup_value, lookup_array, match_type=1):
     index = None
     index_value = None
     if match_type == 1:
-        for idx, value in enumerate(lookup_array, 1):
+        for idx, value in enumerate(lookup_values, 1):
             if isinstance(value, error.XLError):
                 continue
             if value == lookup_value:
@@ -344,7 +351,7 @@ def MATCH(lookup_value, lookup_array, match_type=1):
                 index = idx
                 index_value = value
     else:
-        for idx, value in enumerate(lookup_array, 1):
+        for idx, value in enumerate(lookup_values, 1):
             if isinstance(value, error.XLError):
                 continue
             if value == lookup_value:
