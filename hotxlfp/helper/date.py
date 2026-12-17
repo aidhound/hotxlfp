@@ -2,6 +2,7 @@
 
 import datetime
 import math
+import re
 
 from dateutil.parser import parse as to_date
 
@@ -13,6 +14,7 @@ from .number import to_number
 # Serial-zero baseline for Excel's 1900 date system.
 date_1900 = datetime.datetime(1899, 12, 31)
 epoch = datetime.datetime(1970, 1, 1)
+BARE_CLOCK = re.compile(r'[0-9]{1,2}:[0-9]{1,2}(?::[0-9]{1,2}(?:[.,][0-9]+)?)?')
 
 
 def epoch_seconds(date):
@@ -60,6 +62,18 @@ def parse_date(date):
         except (ValueError, OverflowError):
             pass
     return error.VALUE
+
+
+def parse_clock_fraction(text):
+    """Convert bare clock text to a day fraction, or return None for other text."""
+    text = text.strip()
+    if not BARE_CLOCK.fullmatch(text):
+        return None
+    try:
+        clock = to_date(text, default=date_1900)
+    except (ValueError, OverflowError):
+        return error.VALUE
+    return (clock - date_1900).total_seconds() / 86400
 
 
 def serialize_date(date):

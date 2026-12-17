@@ -6,6 +6,24 @@ from hotxlfp.formulas import error
 
 
 class TestOperators(unittest.TestCase):
+    def test_clock_text_arithmetic_uses_day_fractions(self):
+        p = Parser().set_function('F', {'End': '13:05', 'Start': '12:05'}.get)
+        for expression, expected in (
+            ('"12:05"+1', 1 + 725 / 1440),
+            ('1+"12:05:00"', 1 + 725 / 1440),
+            ('ROUND((F("End")-F("Start"))*1440,0)', 60),
+            ('HOUR(F("Start")+TIME(1,0,0))', 13),
+            ('{"12:05";"12:05:01"}+1', [[1 + 725 / 1440], [1 + 43_501 / 86_400]]),
+            ('IFERROR({"00:00";"25:00";#N/A}+1,99)', [[1], [99], [99]]),
+            ('"2024-01-02 12:05"+1', datetime.datetime(2024, 1, 3, 12, 5)),
+            ('"12:05"+NULL', 725 / 1440),
+            ('MATCH("12:05",{"12:05:00";"12:05"},0)', 2),
+            ('XLOOKUP("12:05",{"12:05:00";"12:05"},{1;2})', 2),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+        self.assertEqual(p.parse('"25:00"+1'), {'result': None, 'error': '#VALUE!'})
+
 
     def test_unary_plus_preserves_operand_values_and_types(self):
         p = Parser()

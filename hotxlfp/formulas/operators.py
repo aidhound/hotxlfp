@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import datetime
 from . import error
+from ..helper.date import parse_clock_fraction
 from ..helper.number import to_number, validate_number
 from ..helper.text import to_string
 from .utils import (
@@ -108,6 +109,9 @@ def value_and_type(value):
             return (value, error.XLError)
         if isinstance(value, number_types):
             return value_and_type(value)
+        clock = parse_clock_fraction(value)
+        if clock is not None:
+            return value_and_type(clock)
         try_date = parse_date(value)
         if isinstance(try_date, error.XLError):
             return (value, string_types)
