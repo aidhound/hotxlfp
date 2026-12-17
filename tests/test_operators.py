@@ -25,6 +25,19 @@ class TestOperators(unittest.TestCase):
         self.assertEqual(p.parse('"25:00"+1'), {'result': None, 'error': '#VALUE!'})
 
 
+    def test_clock_text_arithmetic_supports_am_and_pm(self):
+        p = Parser()
+        for expression, expected in (
+            ('"12:00 AM"+1', 1),
+            ('"12:05 PM"+1', 1 + 725 / 1440),
+            ('"1:05:00pm"+1', 1 + 785 / 1440),
+            ('IFERROR({"12:00 PM";"00:05 PM";"13:05 AM"}+1,99)', [[1.5], [99], [99]]),
+            ('"2024-01-02 1:05 PM"+1', datetime.datetime(2024, 1, 3, 13, 5)),
+        ):
+            with self.subTest(expression=expression):
+                self.assertEqual(p.parse(expression), {'result': expected, 'error': None})
+        self.assertEqual(p.parse('"00:05 PM"+1'), {'result': None, 'error': '#VALUE!'})
+
     def test_unary_plus_preserves_operand_values_and_types(self):
         p = Parser()
         for expression, expected in (

@@ -3,7 +3,7 @@
 ## Unreleased
 
 * Match Excel's `TIMEVALUE` rounding to the nearest millisecond, wrapping to zero at midnight.
-* Use day fractions for bare clock text in arithmetic instead of anchoring it to today's date.
+* Use day fractions for bare clock text in arithmetic, including AM/PM times, instead of anchoring it to today's date.
 
 ## 1.1.4
 

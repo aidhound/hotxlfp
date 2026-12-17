@@ -14,7 +14,10 @@ from .number import to_number
 # Serial-zero baseline for Excel's 1900 date system.
 date_1900 = datetime.datetime(1899, 12, 31)
 epoch = datetime.datetime(1970, 1, 1)
-BARE_CLOCK = re.compile(r'[0-9]{1,2}:[0-9]{1,2}(?::[0-9]{1,2}(?:[.,][0-9]+)?)?')
+BARE_CLOCK = re.compile(
+    r'(?P<hour>[0-9]{1,2}):[0-9]{1,2}(?::[0-9]{1,2}(?:[.,][0-9]+)?)?(?:\s*(?P<meridiem>AM|PM))?',
+    re.IGNORECASE,
+)
 
 
 def epoch_seconds(date):
@@ -67,8 +70,11 @@ def parse_date(date):
 def parse_clock_fraction(text):
     """Convert bare clock text to a day fraction, or return None for other text."""
     text = text.strip()
-    if not BARE_CLOCK.fullmatch(text):
+    match = BARE_CLOCK.fullmatch(text)
+    if match is None:
         return None
+    if match['meridiem'] and not 1 <= int(match['hour']) <= 12:
+        return error.VALUE
     try:
         clock = to_date(text, default=date_1900)
     except (ValueError, OverflowError):
