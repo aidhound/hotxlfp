@@ -1,14 +1,11 @@
 # hotxlfp changelog
 
-## Unreleased
+## 1.1.5
 
 * Match Excel's `TIMEVALUE` rounding to the nearest millisecond, wrapping to zero at midnight.
-* Use day fractions for bare clock text in arithmetic, including AM/PM times, instead of anchoring it to today's date.
-* Compare dates and datetimes by serial value in exact and approximate `MATCH` searches.
-* Skip incompatible values in approximate `MATCH` searches, returning `#N/A` when no candidate qualifies.
+* Use day fractions for bare clock text, including AM/PM times, and return numeric durations when subtracting clock text from `TIME`.
+* Compare dates and datetimes by serial value in `MATCH`. Approximate searches skip incompatible cells and treat a blank lookup value as zero.
 * Honor Excel's tilde escapes in exact `MATCH` wildcard searches and treat brackets as literal characters.
-* Return a numeric duration when subtracting clock text from a `TIME` result.
-* Treat a blank lookup value as zero in approximate `MATCH` without matching blank cells.
 
 ## 1.1.4
 
